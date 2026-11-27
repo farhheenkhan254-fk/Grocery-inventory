@@ -1,12 +1,15 @@
 import os
 import time
 import uuid
+import json
 import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 from app.config import settings
 from slack.interactive_buttons import interactive_handlers
 from slack.commands import slack_commands
+from database.repository import repo
+from services.email_service import email_service
 
 logger = logging.getLogger("smart_grocery.slack_app")
 
@@ -117,11 +120,69 @@ class SlackService:
             ack()
             po_id = body["actions"][0]["value"]
             user_id = body["user"]["id"]
-            res = interactive_handlers.handle_supplier_response(po_id, user_id, is_available=True)
+            res = interactive_handlers.handle_supplier_response_with_qty(po_id, user_id, is_available=True)
             client.chat_postMessage(
                 channel=body["channel"]["id"],
                 text=res["message"],
                 thread_ts=body["message"]["ts"]
+            )
+
+        @self.bolt_app.action("supplier_partial_stock")
+        def on_partial(ack, body, client):
+            ack()
+            po_id = body["actions"][0]["value"]
+            user_id = body["user"]["id"]
+            try:
+                client.views_open(
+                    trigger_id=body["trigger_id"],
+                    view={
+                        "type": "modal",
+                        "callback_id": "partial_stock_modal",
+                        "title": {"type": "plain_text", "text": "Partial Stock"},
+                        "private_metadata": po_id,
+                        "blocks": [
+                            {
+                                "type": "input",
+                                "block_id": "partial_qty_block",
+                                "element": {
+                                    "type": "number_input",
+                                    "action_id": "partial_qty_input",
+                                    "is_decimal_allowed": True,
+                                    "min_value": 0,
+                                    "placeholder": {"type": "plain_text", "text": "Available quantity"}
+                                },
+                                "label": {"type": "plain_text", "text": "Available quantity (kg/units)"}
+                            }
+                        ],
+                        "submit": {"type": "plain_text", "text": "Confirm Partial Stock"},
+                        "close": {"type": "plain_text", "text": "Cancel"}
+                    }
+                )
+            except Exception as e:
+                logger.warning(f"Could not open partial stock modal: {e}")
+                client.chat_postMessage(
+                    channel=body["channel"]["id"],
+                    text=f"⚠️ Could not open modal for partial stock input. Please enter available quantity via the Streamlit simulator (#purchase-orders tab). PO: `{po_id}`",
+                    thread_ts=body["message"]["ts"]
+                )
+
+        @self.bolt_app.view("partial_stock_modal")
+        def on_partial_modal_submit(ack, body, client):
+            ack()
+            state = body["state"]["values"]
+            try:
+                available_qty = float(state["partial_qty_block"]["partial_qty_input"]["value"])
+            except Exception:
+                ack(response_action="errors", errors={
+                    "partial_qty_block": "Please enter a valid numeric quantity."
+                })
+                return
+            po_id = body["view"]["private_metadata"]
+            user_id = body["user"]["id"]
+            res = interactive_handlers.handle_supplier_response_with_qty(po_id, user_id, is_available=True, available_quantity=available_qty)
+            client.chat_postMessage(
+                channel=CHANNEL_PURCHASE_ORDERS,
+                text=res.get("message", f"Partial stock {available_qty} recorded for PO `{po_id}`."),
             )
 
         @self.bolt_app.action("supplier_out_of_stock")
@@ -159,6 +220,77 @@ class SlackService:
                 text=res["message"],
                 thread_ts=body["message"]["ts"]
             )
+
+        @self.bolt_app.action("admin_confirm_adjusted_quantity")
+        def on_adjusted_quantity_confirm(ack, body, client):
+            ack()
+            value = body["actions"][0]["value"]
+            try:
+                po_id, qty = value.rsplit(":", 1)
+                qty = float(qty)
+            except Exception:
+                client.chat_postMessage(channel=body["channel"]["id"], text="❌ Invalid adjusted quantity payload.")
+                return
+            user_id = body["user"]["id"]
+            if not slack_auth.is_authorized_admin(user_id):
+                client.chat_postMessage(channel=body["channel"]["id"], text=f"❌ <@{user_id}> is not authorized as Admin.")
+                return
+            res = repo.confirm_adjusted_quantity(po_id, user_id, qty)
+            if not res:
+                client.chat_postMessage(channel=body["channel"]["id"], text=f"❌ Could not confirm adjusted quantity for `{po_id}`.")
+                return
+            from agents.procurement_agent import procurement_agent
+            procurement_agent.dispatch_to_wholesaler(res)
+            email_service.notify_po_approved_to_wholesaler(res)
+            client.chat_postMessage(
+                channel=body["channel"]["id"],
+                text=f"✅ Adjusted quantity confirmed for PO `{po_id}` ({qty} {res.get('unit','kg')}). Dispatched to Wholesaler in #purchase-orders."
+            )
+
+        @self.bolt_app.action("reject_adjusted_quantity")
+        def on_reject_adjusted_quantity(ack, body, client):
+            ack()
+            po_id = body["actions"][0]["value"]
+            user_id = body["user"]["id"]
+            if not slack_auth.is_authorized_admin(user_id):
+                client.chat_postMessage(channel=body["channel"]["id"], text=f"❌ <@{user_id}> is not authorized as Admin.")
+                return
+            repo.update_purchase_order_status(po_id, "REJECTED")
+            client.chat_postMessage(channel=body["channel"]["id"], text=f"❌ Adjusted quantity rejected for PO `{po_id}`. Order cancelled.")
+
+        @self.bolt_app.action("batch_approve_purchase_orders")
+        def on_batch_approve(ack, body, client):
+            ack()
+            value = body["actions"][0]["value"]
+            try:
+                items = json.loads(value)
+            except Exception:
+                client.chat_postMessage(channel=body["channel"]["id"], text="❌ Invalid batch payload.")
+                return
+            user_id = body["user"]["id"]
+            if not slack_auth.is_authorized_admin(user_id):
+                client.chat_postMessage(channel=body["channel"]["id"], text=f"❌ <@{user_id}> is not authorized as Admin.")
+                return
+            results = repo.record_batch_approval(items, user_id)
+            from agents.procurement_agent import procurement_agent
+            for r in results:
+                if r.get("success"):
+                    po = repo.get_purchase_order(r["po_id"])
+                    if po:
+                        procurement_agent.dispatch_to_wholesaler(po)
+                        email_service.notify_po_approved_to_wholesaler(po)
+            ok = [r["po_id"] for r in results if r.get("success")]
+            fail = [r["po_id"] for r in results if not r.get("success")]
+            client.chat_postMessage(channel=body["channel"]["id"], text=f"✅ Batch approved: {', '.join(ok) if ok else 'none'}. Failed: {', '.join(fail) if fail else 'none'}.")
+
+        @self.bolt_app.action("batch_reject_purchase_orders")
+        def on_batch_reject(ack, body, client):
+            ack()
+            user_id = body["user"]["id"]
+            if not slack_auth.is_authorized_admin(user_id):
+                client.chat_postMessage(channel=body["channel"]["id"], text=f"❌ <@{user_id}> is not authorized as Admin.")
+                return
+            client.chat_postMessage(channel=body["channel"]["id"], text="❌ Batch approval cancelled.")
 
         @self.bolt_app.command("/stock-check")
         def on_cmd_stock_check(ack, respond, command):

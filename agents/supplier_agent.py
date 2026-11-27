@@ -2,7 +2,7 @@ import logging
 from typing import Dict, Any, List
 from database.repository import repo
 from tools.supplier_tools import process_supplier_decision, process_supplier_dispatch, get_alternative_wholesalers
-from tools.notification_tools import format_dispatch_action_blocks, format_out_of_stock_alert_blocks, format_goods_receipt_blocks
+from tools.notification_tools import format_dispatch_action_blocks, format_out_of_stock_alert_blocks, format_goods_receipt_blocks, format_adjusted_quantity_confirmation_blocks, format_availability_admin_notify_blocks
 from slack.slack_app import slack_service, CHANNEL_SUPPLIER_UPDATES, CHANNEL_INVENTORY_ALERTS, CHANNEL_ADMIN_APPROVALS
 from slack.events import slack_auth
 from app.config import settings
@@ -30,8 +30,10 @@ class SupplierAgent:
             return res
 
         po = res["po"]
+        status_str = res["status"]
+        adjusted_qty = res.get("adjusted_quantity")
 
-        if is_available:
+        if status_str == "AVAILABLE":
             # Send dispatch action prompt to supplier channel
             dispatch_blocks = format_dispatch_action_blocks(po)
             slack_service.post_message(
@@ -39,12 +41,26 @@ class SupplierAgent:
                 text=dispatch_blocks["text"],
                 blocks=dispatch_blocks["blocks"]
             )
-            # Notify Admin in supplier-updates
             slack_service.post_message(
                 channel=CHANNEL_SUPPLIER_UPDATES,
                 text=f"✅ Wholesaler *{po['supplier_name']}* confirmed availability for PO `{po_id}` ({po['product_name']}). Awaiting dispatch."
             )
+            # Admin Slack notification on AVAILABLE outcome
+            slack_service.post_message(channel=CHANNEL_ADMIN_APPROVALS, **format_availability_admin_notify_blocks(po, True, adjusted_qty))
             logger.info(f"[{self.name}] Supplier confirmed AVAILABLE for PO {po_id}")
+        elif status_str == "PARTIAL_STOCK":
+            # Prompt Admin to confirm the supplier-adjusted quantity
+            adj_blocks = format_adjusted_quantity_confirmation_blocks(po, float(po["quantity"]), float(adjusted_qty))
+            slack_service.post_message(
+                channel=CHANNEL_ADMIN_APPROVALS,
+                text=adj_blocks["text"],
+                blocks=adj_blocks["blocks"]
+            )
+            slack_service.post_message(
+                channel=CHANNEL_SUPPLIER_UPDATES,
+                text=f"⚠️ Wholesaler *{po['supplier_name']}* reported partial availability for PO `{po_id}` ({po['product_name']}). Adjusted qty {adjusted_qty} awaits Admin confirmation."
+            )
+            logger.warning(f"[{self.name}] Supplier reported PARTIAL_STOCK for PO {po_id} ({adjusted_qty}).")
         else:
             # Report Out of Stock to Admin
             alternatives = res.get("alternatives", [])
@@ -54,6 +70,7 @@ class SupplierAgent:
                 text=oos_blocks["text"],
                 blocks=oos_blocks["blocks"]
             )
+            slack_service.post_message(channel=CHANNEL_ADMIN_APPROVALS, **format_availability_admin_notify_blocks(po, False))
             logger.warning(f"[{self.name}] Supplier reported OUT_OF_STOCK for PO {po_id}. Admin notified of {len(alternatives)} alternatives.")
 
         return res

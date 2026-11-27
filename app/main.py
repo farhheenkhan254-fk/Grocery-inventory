@@ -1,6 +1,7 @@
 import os
 import sys
 import argparse
+import json
 from pathlib import Path
 
 # Add project root to sys.path
@@ -12,6 +13,7 @@ from database.connection import init_db
 from database.repository import repo
 from app.config import settings
 from graph.builder import grocery_graph, workflow_controller
+from slack.interactive_buttons import interactive_handlers
 from slack.slack_app import (
     slack_service,
     slack_simulator,
@@ -253,41 +255,69 @@ def run_streamlit_app():
         st.subheader("🧪 Stock Adjustment Simulator")
         st.caption("Change stock level to trigger automated Inventory Monitoring and LangGraph agent workflow.")
 
-        with st.form("stock_simulator_form"):
-            col_f1, col_f2 = st.columns(2)
-            prod_names = [p["name"] for p in products]
-            selected_name = col_f1.selectbox("Select Grocery Item", prod_names, index=0)
-            target_prod = next(p for p in products if p["name"] == selected_name)
-            new_stock_val = col_f2.number_input(
-                f"Enter new stock level ({target_prod['unit']})",
-                min_value=0.0,
-                max_value=200.0,
-                value=float(target_prod["current_stock"]),
-                step=1.0
-            )
-            submit_stock = st.form_submit_button(
-                "Update Stock & Run Agent Workflow", width="stretch"
-            )
+        prod_names = [p["name"] for p in products]
+        mode = st.radio("Adjustment mode", ["Single item", "Multiple items"], horizontal=True, key="stock_mode")
+
+        items_to_update = []
+        submit_stock = False
+
+        if mode == "Single item":
+            with st.form("stock_single_form"):
+                col_f1, col_f2 = st.columns(2)
+                selected_name = col_f1.selectbox("Select Grocery Item", prod_names, index=0)
+                target_prod = next(p for p in products if p["name"] == selected_name)
+                new_stock_val = col_f2.number_input(
+                    f"Enter new stock level ({target_prod['unit']})",
+                    min_value=0.0,
+                    max_value=200.0,
+                    value=float(target_prod["current_stock"]),
+                    step=1.0
+                )
+                submit_stock = st.form_submit_button(
+                    "Update Stock & Run Agent Workflow", width="stretch"
+                )
+                if submit_stock:
+                    items_to_update = [(selected_name, new_stock_val, target_prod["unit"])]
+        else:
+            chosen_names = st.multiselect("Select Grocery Items", prod_names, key="multi_items_select")
+            items_to_update = []
+            for name in chosen_names:
+                tp = next(p for p in products if p["name"] == name)
+                val = st.number_input(
+                    f"New stock level for {name} ({tp['unit']})",
+                    min_value=0.0,
+                    max_value=200.0,
+                    value=float(tp["current_stock"]),
+                    step=1.0,
+                    key=f"multi_stock_{name}"
+                )
+                items_to_update.append((name, val, tp["unit"]))
+
+            if items_to_update:
+                submit_stock = st.button(
+                    "Update Selected Items & Run Agent Workflow",
+                    width="stretch",
+                    key="submit_multi_stock"
+                )
 
         if submit_stock:
-            repo.set_stock(selected_name, new_stock_val)
-            workflow_res = workflow_controller.run_check(selected_name)
-            st.session_state["last_workflow"] = workflow_res
-            st.session_state["last_low_stock_email_sent"] = (
-                workflow_res.get("email_sent")
-                if workflow_res.get("stock_status") in ("LOW_STOCK", "OUT_OF_STOCK")
-                else None
-            )
-            st.success(f"Stock for '{selected_name}' updated to {new_stock_val} {target_prod['unit']}.")
+            results = []
+            for name, val, unit in items_to_update:
+                repo.set_stock(name, val)
+                wf = workflow_controller.run_check(name)
+                results.append((name, val, unit, wf))
+            if results:
+                st.session_state["last_workflow"] = results[-1][3]
+                low_wf = [r[3] for r in results if r[3].get("stock_status") in ("LOW_STOCK", "OUT_OF_STOCK")]
+                st.session_state["last_low_stock_email_sent"] = (
+                    any(wf.get("email_sent") for wf in low_wf) if low_wf else None
+                )
+                summary = "; ".join(f"{n} -> {v} {u}" for n, v, u, _ in results)
+                st.success(f"Stock updated: {summary}")
             st.rerun()
 
         if st.session_state.get("last_low_stock_email_sent") is True:
             st.success("Low-stock alert email was sent to the configured admin address.")
-        elif st.session_state.get("last_low_stock_email_sent") is False:
-            st.warning(
-                "The Slack alert was created, but the low-stock email was not sent. "
-                "Check SMTP settings and the Streamlit terminal for the SMTP warning."
-            )
 
         if "scenario_name" in st.session_state:
             st.info(f"Last executed: **{st.session_state['scenario_name']}**")
@@ -330,16 +360,112 @@ def run_streamlit_app():
 
                         # Render interactive buttons if present
                         blocks = m.get("blocks", [])
+                        seen_pids = set()
                         for b in blocks:
                             if b.get("type") == "actions":
-                                cols = st.columns(len(b.get("elements", [])))
-                                for btn_idx, elem in enumerate(b.get("elements", [])):
+                                elems = b.get("elements", [])
+                                cols = st.columns(len(elems))
+
+                                # ---- Admin side: qty input for approvals ----
+                                if ch_name == CHANNEL_ADMIN_APPROVALS:
+                                    for elem in elems:
+                                        pid = elem.get("value")
+                                        if not pid or pid in seen_pids:
+                                            continue
+                                        seen_pids.add(pid)
+                                        po = repo.get_purchase_order(pid)
+                                        qty_key = f"admin_qty_{pid}_{m['id']}_{ch_name}"
+                                        # Auto-fill from supplier's available quantity if already confirmed partial
+                                        po_available = po.get("available_quantity") if po else None
+                                        if po_available and po_available > 0 and f"{qty_key}_autofilled" not in st.session_state:
+                                            st.session_state[qty_key] = float(po_available)
+                                            st.session_state[f"{qty_key}_autofilled"] = True
+                                        elif qty_key not in st.session_state:
+                                            st.session_state[qty_key] = float(po["quantity"]) if po else 0.0
+                                        po_unit = po.get("unit", "kg") if po else "kg"
+                                        st.number_input(
+                                            f"Order qty ({po_unit}) for PO {pid}",
+                                            min_value=0.0,
+                                            max_value=1000.0,
+                                            step=1.0,
+                                            key=qty_key,
+                                        )
+
+                                # ---- Supplier side: Full / Partial / Out-of-Stock decision ----
+                                if ch_name == CHANNEL_PURCHASE_ORDERS:
+                                    for elem in elems:
+                                        pid = elem.get("value")
+                                        if not pid or pid in seen_pids:
+                                            continue
+                                        seen_pids.add(pid)
+                                        po = repo.get_purchase_order(pid)
+                                        dkey = f"sup_decision_{pid}_{m['id']}_{ch_name}"
+                                        if dkey not in st.session_state:
+                                            st.session_state[dkey] = "Full Stock"
+                                        st.radio(
+                                            f"Wholesaler decision for PO {pid}",
+                                            ["Full Stock", "Partial Stock", "Out of Stock"],
+                                            key=dkey,
+                                            horizontal=True,
+                                        )
+                                        if st.session_state[dkey] == "Partial Stock":
+                                            pkey = f"partial_qty_{pid}_{m['id']}_{ch_name}"
+                                            if pkey not in st.session_state:
+                                                st.session_state[pkey] = float(po["quantity"]) if po else 0.0
+                                            st.number_input(
+                                                f"Available qty ({po.get('unit','kg')})",
+                                                min_value=0.0,
+                                                max_value=1000.0,
+                                                step=1.0,
+                                                key=pkey,
+                                            )
+
+                                for btn_idx, elem in enumerate(elems):
                                     action_id = elem.get("action_id")
                                     btn_text = elem.get("text", {}).get("text", "Action")
-                                    po_id = elem.get("value")
+                                    raw_value = elem.get("value")
 
-                                    if cols[btn_idx].button(btn_text, key=f"btn_{m['id']}_{btn_idx}"):
-                                        res = slack_service.simulate_button_action(action_id, po_id)
+                                    if cols[btn_idx].button(btn_text, key=f"btn_{m['id']}_{btn_idx}_{ch_name}"):
+                                        res = None
+                                        admin_id = "U0CL03S65SR"
+                                        supplier_id = "U0CL94EJPU4"
+
+                                        if action_id == "approve_purchase_order":
+                                            pid = raw_value
+                                            qty = st.session_state.get(f"admin_qty_{pid}_{m['id']}_{ch_name}", 0.0)
+                                            res = interactive_handlers.handle_admin_approve_with_qty(pid, admin_id, qty)
+
+                                        elif action_id == "reject_purchase_order":
+                                            res = interactive_handlers.handle_admin_approval(raw_value, admin_id, "reject")
+
+                                        elif action_id == "batch_approve_purchase_orders":
+                                            try:
+                                                items = json.loads(raw_value)
+                                            except Exception:
+                                                items = []
+                                            res = interactive_handlers.handle_batch_admin_approval(items, admin_id)
+
+                                        elif action_id == "admin_confirm_adjusted_quantity":
+                                            pid, q = str(raw_value).rsplit(":", 1)
+                                            res = interactive_handlers.handle_admin_confirm_adjusted_quantity(pid, admin_id, float(q))
+
+                                        elif action_id == "reject_adjusted_quantity":
+                                            repo.update_purchase_order_status(raw_value, "REJECTED")
+                                            res = {"success": True, "message": f"❌ Adjusted quantity rejected for PO `{raw_value}`. Order cancelled."}
+
+                                        elif action_id == "supplier_confirm_available":
+                                            res = interactive_handlers.handle_supplier_response_with_qty(raw_value, supplier_id, True)
+
+                                        elif action_id == "supplier_partial_stock":
+                                            pid, q = str(raw_value).rsplit(":", 1)
+                                            res = interactive_handlers.handle_supplier_response_with_qty(pid, supplier_id, True, float(q))
+
+                                        elif action_id == "supplier_out_of_stock":
+                                            res = interactive_handlers.handle_supplier_response_with_qty(raw_value, supplier_id, False)
+
+                                        else:
+                                            res = slack_service.simulate_button_action(action_id, raw_value)
+
                                         if res.get("success"):
                                             st.success(res.get("message", "Action completed!"))
                                         else:

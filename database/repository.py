@@ -106,6 +106,16 @@ class GroceryRepository:
             ).first()
             return existing is not None
 
+    def get_active_order_for_product(self, product_id: int) -> Optional[Dict[str, Any]]:
+        """Returns the existing active PO for a product, if any."""
+        with self.get_session() as session:
+            active_statuses = ["PENDING_APPROVAL", "APPROVED", "SENT_TO_SUPPLIER", "CONFIRMED_AVAILABLE", "DISPATCHED"]
+            po = session.query(PurchaseOrder).filter(
+                PurchaseOrder.product_id == product_id,
+                PurchaseOrder.status.in_(active_statuses)
+            ).first()
+            return po.to_dict() if po else None
+
     def create_purchase_order(self, product_id: int, supplier_id: int, quantity: float, po_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         if self.has_active_order_for_product(product_id):
             return None  # Prevent duplicate active order
@@ -211,8 +221,75 @@ class GroceryRepository:
         )
         return self.get_purchase_order(po_id)
 
+    def update_purchase_order_quantity(self, po_id: str, quantity: float) -> Optional[Dict[str, Any]]:
+        """Admin adjusts PO quantity before dispatch (e.g. supplier-adjusted quantity)."""
+        with self.get_session() as session:
+            po = session.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).first()
+            if not po:
+                return None
+            po.quantity = float(quantity)
+            session.commit()
+            res = po.to_dict()
+
+        self.log_audit(
+            event_type="PO_QUANTITY_ADJUSTED",
+            entity_type="PURCHASE_ORDER",
+            entity_id=po_id,
+            actor="Admin",
+            details={"adjusted_quantity": res["quantity"]}
+        )
+        return res
+
+    def record_batch_approval(self, items: List[Dict[str, Any]], admin_id: str) -> List[Dict[str, Any]]:
+        """Admin approves multiple POs at once, optionally adjusting each quantity (<= suggested)."""
+        results: List[Dict[str, Any]] = []
+        for item in items:
+            po_id = item.get("po_id")
+            qty = item.get("quantity")
+            po = self.get_purchase_order(po_id)
+            if not po or po["status"] != "PENDING_APPROVAL":
+                results.append({"po_id": po_id, "success": False, "error": "Not in PENDING_APPROVAL"})
+                continue
+            if qty is not None:
+                self.update_purchase_order_quantity(po_id, float(qty))
+            self.record_approval(po_id, admin_id, "APPROVED")
+            results.append({"po_id": po_id, "success": True})
+        return results
+
+    def confirm_adjusted_quantity(self, po_id: str, admin_id: str, quantity: float) -> Optional[Dict[str, Any]]:
+        """Admin confirms supplier-adjusted quantity and approves the PO for dispatch."""
+        with self.get_session() as session:
+            po = session.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).first()
+            if not po or po.status != "PARTIAL_STOCK":
+                return None
+            po.quantity = float(quantity)
+            po.status = "APPROVED"
+            existing_approval = session.query(Approval).filter(Approval.purchase_order_id == po_id).first()
+            if existing_approval:
+                existing_approval.approval_status = "APPROVED"
+                existing_approval.admin_id = admin_id
+                existing_approval.approved_at = datetime.utcnow()
+            else:
+                session.add(Approval(
+                    purchase_order_id=po_id,
+                    admin_id=admin_id,
+                    approval_status="APPROVED",
+                    approved_at=datetime.utcnow()
+                ))
+            session.commit()
+            res = po.to_dict()
+
+        self.log_audit(
+            event_type="PO_ADJUSTED_QTY_APPROVED",
+            entity_type="PURCHASE_ORDER",
+            entity_id=po_id,
+            actor=f"Admin ({admin_id})",
+            details={"quantity": quantity}
+        )
+        return res
+
     # ---------------- Supplier Responses & Dispatch ---------------- #
-    def record_supplier_response(self, po_id: str, availability_status: str, dispatch_status: str = "PENDING") -> Optional[Dict[str, Any]]:
+    def record_supplier_response(self, po_id: str, availability_status: str, dispatch_status: str = "PENDING", available_quantity: Optional[float] = None) -> Optional[Dict[str, Any]]:
         """Business rule: Supplier cannot dispatch an unapproved order."""
         availability_status = availability_status.upper()
         dispatch_status = dispatch_status.upper()
@@ -221,7 +298,7 @@ class GroceryRepository:
             po = session.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).first()
             if not po:
                 return None
-            if po.status not in ["APPROVED", "SENT_TO_SUPPLIER", "CONFIRMED_AVAILABLE"]:
+            if po.status not in ["APPROVED", "SENT_TO_SUPPLIER", "CONFIRMED_AVAILABLE", "PARTIAL_STOCK"]:
                 return None
 
             resp = session.query(SupplierResponse).filter(SupplierResponse.purchase_order_id == po_id).first()
@@ -230,16 +307,20 @@ class GroceryRepository:
                     purchase_order_id=po_id,
                     availability_status=availability_status,
                     dispatch_status=dispatch_status,
-                    response_at=datetime.utcnow()
+                    response_at=datetime.utcnow(),
+                    available_quantity=available_quantity
                 )
                 session.add(resp)
             else:
                 resp.availability_status = availability_status
                 resp.dispatch_status = dispatch_status
                 resp.response_at = datetime.utcnow()
+                resp.available_quantity = available_quantity
 
             if availability_status == "OUT_OF_STOCK":
                 po.status = "OUT_OF_STOCK"
+            elif availability_status == "PARTIAL_STOCK":
+                po.status = "PARTIAL_STOCK"
             elif dispatch_status == "DISPATCHED":
                 # Stock must NOT increase at dispatch time!
                 po.status = "DISPATCHED"
@@ -253,7 +334,7 @@ class GroceryRepository:
             entity_type="PURCHASE_ORDER",
             entity_id=po_id,
             actor="Wholesaler / Supplier Agent",
-            details={"availability": availability_status, "dispatch": dispatch_status}
+            details={"availability": availability_status, "dispatch": dispatch_status, "available_quantity": available_quantity}
         )
         return self.get_purchase_order(po_id)
 

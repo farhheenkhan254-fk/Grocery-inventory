@@ -223,6 +223,18 @@ def get_db():
 def init_db(target_engine=None):
     eng = target_engine or engine
     Base.metadata.create_all(bind=eng)
+    # Migration: add available_quantity column to supplier_responses if missing
+    try:
+        from sqlalchemy import text, inspect
+        inspector = inspect(eng)
+        if "supplier_responses" in inspector.get_table_names():
+            cols = [c["name"] for c in inspector.get_columns("supplier_responses")]
+            if "available_quantity" not in cols:
+                with eng.begin() as conn:
+                    conn.execute(text("ALTER TABLE supplier_responses ADD COLUMN available_quantity FLOAT"))
+                logger.info("Migration: added available_quantity column to supplier_responses table.")
+    except Exception as e:
+        logger.warning(f"Migration check failed (non-fatal): {e}")
     session = SessionFactory(bind=eng)
     try:
         seed_data(session)

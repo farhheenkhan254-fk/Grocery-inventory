@@ -147,6 +147,12 @@ def format_supplier_po_blocks(po: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "type": "button",
+                    "text": {"type": "plain_text", "text": "⚠️ Partial Stock", "emoji": True},
+                    "value": po_id,
+                    "action_id": "supplier_partial_stock"
+                },
+                {
+                    "type": "button",
                     "text": {"type": "plain_text", "text": "🚫 Out of Stock", "emoji": True},
                     "style": "danger",
                     "value": po_id,
@@ -243,10 +249,6 @@ def format_goods_receipt_blocks(po: Dict[str, Any]) -> Dict[str, Any]:
     return {"text": fallback, "blocks": blocks}
 
 def format_out_of_stock_alert_blocks(po: Dict[str, Any], alternatives: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """
-    Constructs an alert to the Admin when a supplier reports Out of Stock,
-    offering alternative suppliers.
-    """
     po_id = po.get("id")
     prod_name = po.get("product_name")
     supplier_name = po.get("supplier_name", "Supplier")
@@ -278,4 +280,168 @@ def format_out_of_stock_alert_blocks(po: Dict[str, Any], alternatives: List[Dict
         }
     ]
     fallback = f"🚫 OUT OF STOCK: {supplier_name} cannot fulfill {prod_name} for order {po_id}."
+    return {"text": fallback, "blocks": blocks}
+
+
+def format_batch_approval_blocks(items: List[Dict[str, Any]], admin_user_id: str) -> Dict[str, Any]:
+    """Admin card listing multiple pending POs with per-item quantities; one Approve All button."""
+    lines = []
+    total = 0.0
+    for it in items:
+        qty = it.get("quantity")
+        unit = it.get("unit", "kg")
+        lines.append(f"• *{it.get('product_name')}*: {qty} {unit} · PO `{it.get('po_id')}` · Supplier: {it.get('supplier_name')}")
+        try:
+            total += float(qty)
+        except (TypeError, ValueError):
+            pass
+
+    blocks = [
+        {
+            "type": "header",
+            "text": {"type": "plain_text", "text": "📋 Batch Purchase Order Approval", "emoji": True}
+        },
+        {
+            "type": "section",
+            "text": {
+                "type": "mrkdwn",
+                "text": "Admin selected *{}* items. Review quantities and approve all at once:".format(len(items))
+            }
+        },
+        {
+            "type": "section",
+            "text": {"type": "mrkdwn", "text": "\n".join(lines)}
+        },
+        {
+            "type": "actions",
+            "block_id": f"batch_approval_actions_{admin_user_id}",
+            "elements": [
+                {
+                    "type": "button",
+                    "text": {"type": "plain_text", "text": "✅ Approve All Selected", "emoji": True},
+                    "style": "primary",
+                    "value": json.dumps(items),
+                    "action_id": "batch_approve_purchase_orders"
+                },
+                {
+                    "type": "button",
+                    "text": {"type": "plain_text", "text": "❌ Cancel", "emoji": True},
+                    "style": "danger",
+                    "value": admin_user_id,
+                    "action_id": "batch_reject_purchase_orders"
+                }
+            ]
+        },
+        {
+            "type": "context",
+            "elements": [
+                {"type": "mrkdwn", "text": f"*Total items:* {len(items)}  ·  *Requested by:* <@{admin_user_id}>  ·  Safety rule: Agentic AI cannot auto-approve."}
+            ]
+        }
+    ]
+    fallback = f"Batch Approval: {len(items)} POs await Admin sign-off."
+    return {"text": fallback, "blocks": blocks}
+
+
+def format_adjusted_quantity_confirmation_blocks(po: Dict[str, Any], requested_qty: float, available_qty: float) -> Dict[str, Any]:
+    """Admin confirms supplier-adjusted quantity before dispatch."""
+    po_id = po.get("id")
+    prod_name = po.get("product_name")
+    unit = po.get("unit", "kg")
+    supplier_name = po.get("supplier_name", "Supplier")
+
+    blocks = [
+        {
+            "type": "header",
+            "text": {"type": "plain_text", "text": f"⚖️ Supplier-Adjusted Quantity: {po_id}", "emoji": True}
+        },
+        {
+            "type": "section",
+            "text": {
+                "type": "mrkdwn",
+                "text": f"Supplier *{supplier_name}* can supply *{available_qty} {unit}* of *{prod_name}* (requested: {requested_qty} {unit}).\nConfirm the adjusted quantity to proceed with dispatch:"
+            }
+        },
+        {
+            "type": "actions",
+            "block_id": f"adjusted_qty_actions_{po_id}",
+            "elements": [
+                {
+                    "type": "button",
+                    "text": {"type": "plain_text", "text": f"✅ Confirm {available_qty} {unit}", "emoji": True},
+                    "style": "primary",
+                    "value": f"{po_id}:{available_qty}",
+                    "action_id": "admin_confirm_adjusted_quantity"
+                },
+                {
+                    "type": "button",
+                    "text": {"type": "plain_text", "text": "❌ Reject Adjustment", "emoji": True},
+                    "style": "danger",
+                    "value": po_id,
+                    "action_id": "reject_adjusted_quantity"
+                }
+            ]
+        },
+        {
+            "type": "context",
+            "elements": [
+                {"type": "mrkdwn", "text": f"*Requested:* {requested_qty} {unit}  ·  *Adjusted:* {available_qty} {unit}  ·  Dispatch will proceed only after Admin confirmation."}
+            ]
+        }
+    ]
+    fallback = f"Adjusted quantity for PO {po_id}: requested {requested_qty}, available {available_qty}. Admin confirmation required."
+    return {"text": fallback, "blocks": blocks}
+
+
+def format_availability_admin_notify_blocks(po: Dict[str, Any], is_available: bool, available_qty: Optional[float] = None) -> Dict[str, Any]:
+    """Admin Slack notification for both supplier outcomes (Available / Out of Stock)."""
+    po_id = po.get("id")
+    prod_name = po.get("product_name")
+    unit = po.get("unit", "kg")
+    supplier_name = po.get("supplier_name", "Supplier")
+    requested_qty = po.get("quantity")
+
+    if is_available:
+        qty_text = f"{available_qty if available_qty is not None else requested_qty} {unit}"
+        blocks = [
+            {
+                "type": "header",
+                "text": {"type": "plain_text", "text": f"✅ Stock Confirmed: {po_id}", "emoji": True}
+            },
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": f"Supplier *{supplier_name}* confirmed *{prod_name}* is IN STOCK for PO `{po_id}`.\nQuantity to dispatch: *{qty_text}*."
+                }
+            },
+            {
+                "type": "context",
+                "elements": [
+                    {"type": "mrkdwn", "text": "🤖 *Supplier Agent* • Admin Slack + Email notification"}
+                ]
+            }
+        ]
+        fallback = f"✅ Stock Confirmed for PO {po_id}: {prod_name}."
+    else:
+        blocks = [
+            {
+                "type": "header",
+                "text": {"type": "plain_text", "text": f"🚫 Supplier Out of Stock: {po_id}", "emoji": True}
+            },
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": f"Supplier *{supplier_name}* reported *{prod_name}* is OUT OF STOCK for PO `{po_id}`.\nProcurement halted for this order."
+                }
+            },
+            {
+                "type": "context",
+                "elements": [
+                    {"type": "mrkdwn", "text": "🤖 *Supplier Agent* • Admin Slack + Email notification"}
+                ]
+            }
+        ]
+        fallback = f"🚫 OUT OF STOCK: PO {po_id} for {prod_name}."
     return {"text": fallback, "blocks": blocks}

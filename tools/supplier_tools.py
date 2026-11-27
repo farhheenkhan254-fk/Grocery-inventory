@@ -10,12 +10,13 @@ def get_alternative_wholesalers(current_supplier_id: int) -> List[Dict[str, Any]
     """
     return repo.get_alternative_suppliers(current_supplier_id)
 
-def process_supplier_decision(po_id: str, is_available: bool, notes: str = "") -> Dict[str, Any]:
+def process_supplier_decision(po_id: str, is_available: bool, notes: str = "", available_quantity: Optional[float] = None) -> Dict[str, Any]:
     """
     Business rules:
     - Supplier can only confirm availability or OOS for an approved purchase order.
-    - If available, status updates to CONFIRMED_AVAILABLE.
+    - If available, status updates to AVAILABLE.
     - If out of stock, status updates to OUT_OF_STOCK and triggers alternative supplier notification.
+    - If available but with adjusted/lower quantity, status updates to PARTIAL_STOCK for Admin confirmation.
     """
     po = repo.get_purchase_order(po_id)
     if not po:
@@ -27,17 +28,27 @@ def process_supplier_decision(po_id: str, is_available: bool, notes: str = "") -
             "message": f"Supplier cannot respond to order {po_id}. Current status is {po['status']} (must be APPROVED or SENT_TO_SUPPLIER)."
         }
 
-    status_str = "AVAILABLE" if is_available else "OUT_OF_STOCK"
-    updated_po = repo.record_supplier_response(po_id, availability_status=status_str)
+    requested_qty = float(po["quantity"])
+    status_str = "AVAILABLE"
+    adjusted_qty = None
+
+    if not is_available:
+        status_str = "OUT_OF_STOCK"
+    elif available_quantity is not None and 0.0 < available_quantity < requested_qty:
+        status_str = "PARTIAL_STOCK"
+        adjusted_qty = float(available_quantity)
+
+    updated_po = repo.record_supplier_response(po_id, availability_status=status_str, available_quantity=adjusted_qty)
 
     alternatives = []
-    if not is_available:
+    if status_str == "OUT_OF_STOCK":
         alternatives = repo.get_alternative_suppliers(po["supplier_id"])
 
     return {
         "success": True,
         "po": updated_po,
         "status": status_str,
+        "adjusted_quantity": adjusted_qty,
         "alternatives": alternatives,
         "message": f"Supplier confirmed {status_str} for order {po_id}."
     }

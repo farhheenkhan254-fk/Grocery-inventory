@@ -136,9 +136,16 @@ def alert_node(state: GroceryInventoryState) -> Dict[str, Any]:
             messages.append(f"[Procurement Agent] Created draft PO {po_id} in PENDING_APPROVAL status.")
         else:
             messages.append(f"[Procurement Agent] PO creation notice: {po_res.get('message')}")
-            # If already exists, retrieve it
-            existing = repo.get_low_stock_products()
-            po_id = f"PO-ACTIVE-{state['product_id']}"
+            # If duplicate active order, fetch the existing PO instead of using fake ID
+            if po_res.get("error") == "DUPLICATE_ACTIVE_ORDER":
+                existing_po = repo.get_active_order_for_product(state["product_id"])
+                if existing_po:
+                    po_id = existing_po["id"]
+                    messages.append(f"[Procurement Agent] Using existing active PO: {po_id}")
+                else:
+                    po_id = f"PO-ACTIVE-{state['product_id']}"
+            else:
+                po_id = f"PO-ACTIVE-{state['product_id']}"
 
     messages.append(f"[Alert Agent] Sent Slack alert to #inventory-alerts for {state.get('product_name')}")
     messages.append(

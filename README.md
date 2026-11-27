@@ -488,3 +488,38 @@ smart_grocery_agent/
 ├── run.bat                         # One-click Windows runner
 └── app.py                          # Root proxy runner
 ```
+
+---
+
+## 12. Multi-Item Batch Approval & Supplier-Adjusted Quantity
+
+### 12.1 Batch Approval (Multiple Items, One Click)
+Store Admin can select **one or multiple** low-stock items from the procurement plan, set an adjusted order quantity for each item (must be **≤ suggested reorder quantity**), and approve all selected Purchase Orders in a single action:
+
+1. Planner Agent prepares per-item reorder plans (never auto-approves).
+2. Admin reviews the batch card in `#admin-approvals` and adjusts quantities as needed.
+3. Admin clicks **`[✅ Approve All Selected]`** — every PO is approved and dispatched to its Wholesaler in `#purchase-orders`.
+4. Email notification is sent to each Wholesaler; Admin gets Slack + email confirmation.
+
+### 12.2 Supplier-Adjusted Quantity (Low Stock / Partial Availability)
+If a Wholesaler cannot supply the full requested quantity:
+
+1. Supplier reports **partial availability** with an adjusted quantity.
+2. Admin receives a Slack card in `#admin-approvals` showing **Requested vs Adjusted quantity**.
+3. Admin clicks **`[✅ Confirm Adjusted Qty]`** — PO quantity is updated to the supplier's available quantity and the order is dispatched.
+4. If Admin rejects the adjustment, the PO is cancelled.
+
+### 12.3 Notifications on Both Outcomes (Available / Out of Stock)
+For **every** supplier response, Admin receives **both Slack and email** notifications:
+
+| Outcome | Slack channel | Email |
+|---------|---------------|-------|
+| In Stock / Available | `#admin-approvals` & `#supplier-updates` | `ADMIN_EMAIL` |
+| Out of Stock | `#admin-approvals` & `#inventory-alerts` | `ADMIN_EMAIL` |
+
+Out-of-Stock alerts also list registered alternative wholesalers so Admin can reassign the PO.
+
+### 12.4 Safety Rules Preserved
+- No automatic purchases — Admin sign-off remains mandatory for every PO and every quantity adjustment.
+- Stock does **not** increase at dispatch time; it increases only after Admin confirms physical goods receipt.
+- Duplicate active POs per SKU are still blocked.

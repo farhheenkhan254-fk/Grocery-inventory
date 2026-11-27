@@ -107,6 +107,7 @@ class PurchaseOrder(Base):
         try:
             avail_status = self.supplier_response.availability_status if self.supplier_response else None
             disp_status = self.supplier_response.dispatch_status if self.supplier_response else None
+            avail_qty = self.supplier_response.available_quantity if self.supplier_response else None
         except Exception:
             pass
 
@@ -128,6 +129,7 @@ class PurchaseOrder(Base):
             "approval_status": appr_status,
             "availability_status": avail_status,
             "dispatch_status": disp_status,
+            "available_quantity": avail_qty,
             "received_quantity": rec_qty,
         }
 
@@ -161,6 +163,7 @@ class SupplierResponse(Base):
     availability_status = Column(String(20), nullable=False)  # AVAILABLE or OUT_OF_STOCK
     dispatch_status = Column(String(20), nullable=False, default="PENDING")  # PENDING or DISPATCHED
     response_at = Column(DateTime, default=datetime.utcnow)
+    available_quantity = Column(Float, nullable=True)  # Quantity available when PARTIAL_STOCK
 
     purchase_order = relationship("PurchaseOrder", back_populates="supplier_response")
 
@@ -171,6 +174,7 @@ class SupplierResponse(Base):
             "availability_status": self.availability_status,
             "dispatch_status": self.dispatch_status,
             "response_at": self.response_at.strftime("%Y-%m-%d %H:%M:%S") if self.response_at else None,
+            "available_quantity": self.available_quantity,
         }
 
 

@@ -1,4 +1,5 @@
 import logging
+import uuid
 from typing import Optional, Dict, Any
 from langgraph.graph import StateGraph, START, END
 from graph.state import GroceryInventoryState
@@ -158,7 +159,7 @@ class WorkflowController:
         """
         Runs the workflow up through inventory check or initial stage.
         """
-        tid = thread_id or f"thread_{product_name.lower().replace(' ', '_')}"
+        tid = thread_id or f"thread_{product_name.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}"
         config = {"configurable": {"thread_id": tid}}
         initial_state: GroceryInventoryState = {
             "product_name": product_name,
@@ -178,7 +179,7 @@ class WorkflowController:
         """
         Executes an end-to-end scenario with specified approval and supplier choices.
         """
-        tid = thread_id or f"demo_{product_name.lower().replace(' ', '_')}"
+        tid = thread_id or f"demo_{product_name.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}"
         config = {"configurable": {"thread_id": tid}}
 
         state: GroceryInventoryState = {
