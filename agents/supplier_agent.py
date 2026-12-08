@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from database.repository import repo
 from tools.supplier_tools import process_supplier_decision, process_supplier_dispatch, get_alternative_wholesalers
 from tools.notification_tools import format_dispatch_action_blocks, format_out_of_stock_alert_blocks, format_goods_receipt_blocks, format_adjusted_quantity_confirmation_blocks, format_availability_admin_notify_blocks
@@ -21,11 +21,11 @@ class SupplierAgent:
     def __init__(self):
         self.name = "Supplier Agent"
 
-    def handle_stock_confirmation(self, po_id: str, is_available: bool, user_id: str = "U_SUPPLIER_DEMO") -> Dict[str, Any]:
+    def handle_stock_confirmation(self, po_id: str, is_available: bool, user_id: str = "U_SUPPLIER_DEMO", available_quantity: Optional[float] = None) -> Dict[str, Any]:
         if not slack_auth.is_authorized_supplier(user_id):
             return {"success": False, "error": "UNAUTHORIZED", "message": f"User {user_id} is not an authorized supplier."}
 
-        res = process_supplier_decision(po_id, is_available)
+        res = process_supplier_decision(po_id, is_available, available_quantity=available_quantity)
         if not res["success"]:
             return res
 
