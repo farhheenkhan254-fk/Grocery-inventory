@@ -1,22 +1,24 @@
-import hmac
 import hashlib
-import time
+import hmac
 import logging
-from typing import Optional
+import time
+
 from app.config import settings
 
 logger = logging.getLogger("smart_grocery.slack_events")
+
 
 class SlackAuthValidator:
     """
     Validates Slack request signatures and user authorization roles.
     """
+
     @staticmethod
     def verify_slack_signature(
         request_body: bytes,
         timestamp: str,
         signature: str,
-        signing_secret: Optional[str] = None
+        signing_secret: str | None = None,
     ) -> bool:
         """
         Verifies Slack request signature using HMAC SHA256.
@@ -30,17 +32,20 @@ class SlackAuthValidator:
         try:
             ts = int(timestamp)
             if abs(time.time() - ts) > 60 * 5:
-                logger.warning("Slack signature verification failed: Timestamp expired.")
+                logger.warning(
+                    "Slack signature verification failed: Timestamp expired."
+                )
                 return False
         except (ValueError, TypeError):
             return False
 
-        sig_basestring = f"v0:{timestamp}:{request_body.decode('utf-8')}".encode("utf-8")
-        computed_hash = "v0=" + hmac.new(
-            secret.encode("utf-8"),
-            sig_basestring,
-            hashlib.sha256
-        ).hexdigest()
+        sig_basestring = f"v0:{timestamp}:{request_body.decode('utf-8')}".encode()
+        computed_hash = (
+            "v0="
+            + hmac.new(
+                secret.encode("utf-8"), sig_basestring, hashlib.sha256
+            ).hexdigest()
+        )
 
         is_valid = hmac.compare_digest(computed_hash, signature)
         if not is_valid:
@@ -55,7 +60,12 @@ class SlackAuthValidator:
         """
         if not settings.is_slack_configured:
             return True
-        return user_id in settings.ADMIN_USER_IDS or user_id == "U0CL03S65SR" or user_id.startswith("U_ADMIN") or user_id == "U0CL94EJPU4"
+        return (
+            user_id in settings.ADMIN_USER_IDS
+            or user_id == "U0CL03S65SR"
+            or user_id.startswith("U_ADMIN")
+            or user_id == "U0CL94EJPU4"
+        )
 
     @staticmethod
     def is_authorized_supplier(user_id: str) -> bool:
@@ -65,6 +75,13 @@ class SlackAuthValidator:
         """
         if not settings.is_slack_configured:
             return True
-        return user_id in settings.SUPPLIER_USER_IDS or user_id == "U0CL94EJPU4" or user_id == "U0CL03S65SR" or user_id.startswith("U_SUPPLIER") or user_id.startswith("U_ADMIN")
+        return (
+            user_id in settings.SUPPLIER_USER_IDS
+            or user_id == "U0CL94EJPU4"
+            or user_id == "U0CL03S65SR"
+            or user_id.startswith("U_SUPPLIER")
+            or user_id.startswith("U_ADMIN")
+        )
+
 
 slack_auth = SlackAuthValidator()

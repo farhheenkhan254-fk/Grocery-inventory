@@ -1,34 +1,34 @@
+from slack.commands import SlackCommandHandler, slack_commands
+from slack.events import SlackAuthValidator, slack_auth
+from slack.interactive_buttons import InteractiveButtonHandlers, interactive_handlers
 from slack.slack_app import (
-    slack_service,
-    slack_simulator,
-    SlackService,
-    SlackSimulator,
-    CHANNEL_INVENTORY_ALERTS,
+    ALL_CHANNELS,
     CHANNEL_ADMIN_APPROVALS,
+    CHANNEL_INVENTORY_ALERTS,
+    CHANNEL_INVENTORY_REPORTS,
     CHANNEL_PURCHASE_ORDERS,
     CHANNEL_SUPPLIER_UPDATES,
-    CHANNEL_INVENTORY_REPORTS,
-    ALL_CHANNELS,
+    SlackService,
+    SlackSimulator,
+    slack_service,
+    slack_simulator,
 )
-from slack.events import slack_auth, SlackAuthValidator
-from slack.interactive_buttons import interactive_handlers, InteractiveButtonHandlers
-from slack.commands import slack_commands, SlackCommandHandler
 
 __all__ = [
-    "slack_service",
-    "slack_simulator",
-    "SlackService",
-    "SlackSimulator",
-    "slack_auth",
-    "SlackAuthValidator",
-    "interactive_handlers",
-    "InteractiveButtonHandlers",
-    "slack_commands",
-    "SlackCommandHandler",
-    "CHANNEL_INVENTORY_ALERTS",
+    "ALL_CHANNELS",
     "CHANNEL_ADMIN_APPROVALS",
+    "CHANNEL_INVENTORY_ALERTS",
+    "CHANNEL_INVENTORY_REPORTS",
     "CHANNEL_PURCHASE_ORDERS",
     "CHANNEL_SUPPLIER_UPDATES",
-    "CHANNEL_INVENTORY_REPORTS",
-    "ALL_CHANNELS",
+    "InteractiveButtonHandlers",
+    "SlackAuthValidator",
+    "SlackCommandHandler",
+    "SlackService",
+    "SlackSimulator",
+    "interactive_handlers",
+    "slack_auth",
+    "slack_commands",
+    "slack_service",
+    "slack_simulator",
 ]

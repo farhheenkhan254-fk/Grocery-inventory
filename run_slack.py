@@ -1,5 +1,5 @@
-import sys
 import os
+import sys
 from pathlib import Path
 
 # Add project root to path
@@ -8,10 +8,12 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from dotenv import load_dotenv
+
 load_dotenv(BASE_DIR / ".env")
 
 from app.config import settings
 from slack.slack_app import slack_service
+
 
 def main():
     print("=" * 65)
@@ -39,6 +41,7 @@ def main():
     print("\nConnecting to Slack via Socket Mode...")
 
     slack_service.start_socket_mode()
+
 
 if __name__ == "__main__":
     main()

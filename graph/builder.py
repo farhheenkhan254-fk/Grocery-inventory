@@ -1,30 +1,33 @@
 import logging
 import uuid
-from typing import Optional, Dict, Any
-from langgraph.graph import StateGraph, START, END
-from graph.state import GroceryInventoryState
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+
+from graph.checkpoint import get_checkpointer
 from graph.nodes import (
-    input_validation_node,
-    supervisor_node,
-    planner_node,
-    inventory_monitoring_node,
-    alert_node,
     admin_approval_node,
-    procurement_node,
-    supplier_node,
+    alert_node,
     dispatch_node,
-    notify_admin_oos_node,
     goods_received_confirmation_node,
+    input_validation_node,
+    inventory_monitoring_node,
     inventory_update_node,
+    notify_admin_oos_node,
+    planner_node,
+    procurement_node,
+    supervisor_node,
+    supplier_node,
 )
 from graph.routing import (
-    route_after_inventory_check,
     route_after_admin_approval,
+    route_after_inventory_check,
     route_after_supplier_check,
 )
-from graph.checkpoint import get_checkpointer
+from graph.state import GroceryInventoryState
 
 logger = logging.getLogger("smart_grocery.graph.builder")
+
 
 def build_grocery_graph(checkpointer=None, interrupt_before=None):
     """
@@ -99,7 +102,7 @@ def build_grocery_graph(checkpointer=None, interrupt_before=None):
         {
             "alert_agent": "alert_agent",
             END: END,
-        }
+        },
     )
 
     # 4. Alert -> Admin Approval
@@ -112,7 +115,7 @@ def build_grocery_graph(checkpointer=None, interrupt_before=None):
         {
             "procurement_agent": "procurement_agent",
             END: END,
-        }
+        },
     )
 
     # 6. Procurement -> Supplier
@@ -125,7 +128,7 @@ def build_grocery_graph(checkpointer=None, interrupt_before=None):
         {
             "dispatch": "dispatch",
             "notify_admin_oos": "notify_admin_oos",
-        }
+        },
     )
 
     # 8. Out of Stock -> END
@@ -138,33 +141,38 @@ def build_grocery_graph(checkpointer=None, interrupt_before=None):
 
     # Compile with memory checkpointer
     chk = checkpointer if checkpointer is not None else get_checkpointer()
-    compiled = graph.compile(
-        checkpointer=chk,
-        interrupt_before=interrupt_before
-    )
+    compiled = graph.compile(checkpointer=chk, interrupt_before=interrupt_before)
     return compiled
+
 
 # Pre-compiled default graph
 grocery_graph = build_grocery_graph()
+
 
 class WorkflowController:
     """
     High-level orchestration controller providing human-in-the-loop execution,
     checkpoint resumption, and presentation demo driving.
     """
+
     def __init__(self, graph=grocery_graph):
         self.graph = graph
 
-    def run_check(self, product_name: str, thread_id: Optional[str] = None) -> Dict[str, Any]:
+    def run_check(
+        self, product_name: str, thread_id: str | None = None
+    ) -> dict[str, Any]:
         """
         Runs the workflow up through inventory check or initial stage.
         """
-        tid = thread_id or f"thread_{product_name.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}"
+        tid = (
+            thread_id
+            or f"thread_{product_name.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}"
+        )
         config = {"configurable": {"thread_id": tid}}
         initial_state: GroceryInventoryState = {
             "product_name": product_name,
             "messages": [],
-            "audit_trail": []
+            "audit_trail": [],
         }
         res = self.graph.invoke(initial_state, config=config)
         return res
@@ -174,22 +182,28 @@ class WorkflowController:
         product_name: str,
         admin_approval: str = "APPROVED",
         supplier_available: bool = True,
-        thread_id: Optional[str] = None
-    ) -> Dict[str, Any]:
+        thread_id: str | None = None,
+    ) -> dict[str, Any]:
         """
         Executes an end-to-end scenario with specified approval and supplier choices.
         """
-        tid = thread_id or f"demo_{product_name.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}"
+        tid = (
+            thread_id
+            or f"demo_{product_name.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}"
+        )
         config = {"configurable": {"thread_id": tid}}
 
         state: GroceryInventoryState = {
             "product_name": product_name,
             "approval_status": admin_approval,
-            "supplier_availability": "AVAILABLE" if supplier_available else "OUT_OF_STOCK",
+            "supplier_availability": "AVAILABLE"
+            if supplier_available
+            else "OUT_OF_STOCK",
             "messages": [],
-            "audit_trail": []
+            "audit_trail": [],
         }
         result = self.graph.invoke(state, config=config)
         return result
+
 
 workflow_controller = WorkflowController()

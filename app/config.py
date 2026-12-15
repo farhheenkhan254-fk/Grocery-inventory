@@ -1,11 +1,10 @@
+import json
 import os
 from pathlib import Path
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import List, Optional
 
-
-import json
 
 def load_streamlit_secrets():
     try:
@@ -32,11 +31,10 @@ load_streamlit_secrets()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(BASE_DIR / ".env"),
-        env_file_encoding="utf-8",
-        extra="ignore"
+        env_file=str(BASE_DIR / ".env"), env_file_encoding="utf-8", extra="ignore"
     )
 
     # App Environment
@@ -48,17 +46,17 @@ class Settings(BaseSettings):
     # Database Configuration (MySQL support with automatic SQLite fallback)
     DATABASE_URL: str = Field(
         default="sqlite:///smart_grocery.db",
-        description="SQLAlchemy DB URL (e.g., mysql+pymysql://user:pass@localhost:3306/grocery_db or sqlite:///smart_grocery.db)"
+        description="SQLAlchemy DB URL (e.g., mysql+pymysql://user:pass@localhost:3306/grocery_db or sqlite:///smart_grocery.db)",
     )
 
     # Groq LLM Configuration
-    GROQ_API_KEY: Optional[str] = None
+    GROQ_API_KEY: str | None = None
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     # Slack Integration Configuration
-    SLACK_BOT_TOKEN: Optional[str] = None
-    SLACK_APP_TOKEN: Optional[str] = None
-    SLACK_SIGNING_SECRET: Optional[str] = None
+    SLACK_BOT_TOKEN: str | None = None
+    SLACK_APP_TOKEN: str | None = None
+    SLACK_SIGNING_SECRET: str | None = None
 
     # Slack Channel Names & IDs
     SLACK_INVENTORY_ALERTS_CHANNEL: str = "inventory-alerts"
@@ -68,14 +66,24 @@ class Settings(BaseSettings):
     SLACK_INVENTORY_REPORTS_CHANNEL: str = "inventory-reports"
 
     # Authorized Role IDs
-    ADMIN_USER_IDS: List[str] = Field(default_factory=lambda: ["U0CL03S65SR", "U_ADMIN_01", "U_ADMIN_DEMO"])
-    SUPPLIER_USER_IDS: List[str] = Field(default_factory=lambda: ["U0CL94EJPU4", "U_SUPPLIER_APEX", "U_SUPPLIER_GOLDEN", "U_SUPPLIER_PUREOIL", "U_SUPPLIER_DEMO"])
+    ADMIN_USER_IDS: list[str] = Field(
+        default_factory=lambda: ["U0CL03S65SR", "U_ADMIN_01", "U_ADMIN_DEMO"]
+    )
+    SUPPLIER_USER_IDS: list[str] = Field(
+        default_factory=lambda: [
+            "U0CL94EJPU4",
+            "U_SUPPLIER_APEX",
+            "U_SUPPLIER_GOLDEN",
+            "U_SUPPLIER_PUREOIL",
+            "U_SUPPLIER_DEMO",
+        ]
+    )
 
     # Email / SMTP Configuration
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
-    SMTP_USER: Optional[str] = None
-    SMTP_PASSWORD: Optional[str] = None
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
     ADMIN_EMAIL: str = "admin@groceryinventory.com"
     SUPPLIER_EMAIL: str = "orders@apexagro.com"
     EMAIL_NOTIFICATIONS_ENABLED: bool = True
@@ -92,5 +100,6 @@ class Settings(BaseSettings):
     @property
     def is_groq_configured(self) -> bool:
         return bool(self.GROQ_API_KEY and len(self.GROQ_API_KEY.strip()) > 10)
+
 
 settings = Settings()

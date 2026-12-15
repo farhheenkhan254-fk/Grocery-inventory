@@ -1,8 +1,10 @@
 import pytest
-from database.connection import init_db, SessionLocal
+
+from database.connection import SessionLocal, init_db
+from database.models import Approval, GoodsReceipt, PurchaseOrder, SupplierResponse
 from database.repository import repo
-from database.models import PurchaseOrder, Approval, SupplierResponse, GoodsReceipt
 from slack.interactive_buttons import interactive_handlers
+
 
 @pytest.fixture(autouse=True)
 def clean_orders():
@@ -14,6 +16,7 @@ def clean_orders():
         s.query(PurchaseOrder).delete()
         s.commit()
 
+
 def test_stock_does_not_increase_at_dispatch():
     """Business rule: Stock must not increase at dispatch time."""
     repo.set_stock("Basmati Rice", 5.0)
@@ -22,7 +25,9 @@ def test_stock_does_not_increase_at_dispatch():
     repo.record_approval(po["id"], "U_ADMIN_01", "APPROVED")
 
     # Supplier dispatches
-    disp_res = interactive_handlers.handle_supplier_dispatch(po["id"], "U_SUPPLIER_APEX")
+    disp_res = interactive_handlers.handle_supplier_dispatch(
+        po["id"], "U_SUPPLIER_APEX"
+    )
     assert disp_res["success"] is True
 
     # Check stock remains exactly 5.0 kg
@@ -31,6 +36,7 @@ def test_stock_does_not_increase_at_dispatch():
 
     po_after = repo.get_purchase_order(po["id"])
     assert po_after["status"] == "DISPATCHED"
+
 
 def test_stock_increases_only_after_goods_receipt():
     """Business rule: Stock increases only after goods receipt confirmation."""
@@ -54,12 +60,15 @@ def test_stock_increases_only_after_goods_receipt():
     po_final = repo.get_purchase_order(po["id"])
     assert po_final["status"] == "RECEIVED"
 
+
 def test_cannot_dispatch_unapproved_order():
     """Business rule: Supplier cannot dispatch an unapproved order."""
     p = repo.get_product_by_name("Tea Leaves")
     po = repo.create_purchase_order(p["id"], p["supplier_id"], 20.0)
     # Status is PENDING_APPROVAL; not approved
 
-    disp_res = interactive_handlers.handle_supplier_dispatch(po["id"], "U_SUPPLIER_GOLDEN")
+    disp_res = interactive_handlers.handle_supplier_dispatch(
+        po["id"], "U_SUPPLIER_GOLDEN"
+    )
     assert disp_res["success"] is False
     assert "Cannot dispatch" in disp_res["message"]

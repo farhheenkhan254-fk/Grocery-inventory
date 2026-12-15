@@ -1,9 +1,11 @@
 import pytest
-from database.connection import init_db, SessionLocal
+
+from database.connection import SessionLocal, init_db
+from database.models import Approval, GoodsReceipt, PurchaseOrder, SupplierResponse
 from database.repository import repo
-from database.models import PurchaseOrder, Approval, SupplierResponse, GoodsReceipt
 from graph.builder import grocery_graph, workflow_controller
 from graph.state import GroceryInventoryState
+
 
 @pytest.fixture(autouse=True)
 def clean_orders():
@@ -14,6 +16,7 @@ def clean_orders():
         s.query(Approval).delete()
         s.query(PurchaseOrder).delete()
         s.commit()
+
 
 def test_langgraph_sufficient_stock_routes_to_end():
     # Set high stock (30 kg > 10 kg min)
@@ -27,6 +30,7 @@ def test_langgraph_sufficient_stock_routes_to_end():
     # Alert agent should NOT have run
     assert res.get("alert_sent") is not True
 
+
 def test_langgraph_low_stock_triggers_alert_and_approval():
     repo.set_stock("Basmati Rice", 5.0)
 
@@ -39,6 +43,7 @@ def test_langgraph_low_stock_triggers_alert_and_approval():
     assert res["po_id"] is not None
     assert res["order_quantity"] == 50.0
 
+
 def test_langgraph_full_scenario_1_approval_and_receipt():
     repo.set_stock("Basmati Rice", 5.0)
 
@@ -46,7 +51,7 @@ def test_langgraph_full_scenario_1_approval_and_receipt():
         "Basmati Rice",
         admin_approval="APPROVED",
         supplier_available=True,
-        thread_id="test_scenario_1"
+        thread_id="test_scenario_1",
     )
 
     assert res["stock_status"] == "LOW_STOCK"
@@ -57,6 +62,7 @@ def test_langgraph_full_scenario_1_approval_and_receipt():
     assert res["inventory_updated"] is True
     assert res["updated_stock"] == 55.0
 
+
 def test_langgraph_scenario_2_supplier_out_of_stock():
     repo.set_stock("Sugar", 4.0)
 
@@ -64,7 +70,7 @@ def test_langgraph_scenario_2_supplier_out_of_stock():
         "Sugar",
         admin_approval="APPROVED",
         supplier_available=False,
-        thread_id="test_scenario_2"
+        thread_id="test_scenario_2",
     )
 
     assert res["stock_status"] == "LOW_STOCK"

@@ -1,10 +1,10 @@
 from datetime import datetime
-from sqlalchemy import (
-    Column, Integer, String, Float, ForeignKey, DateTime, Text, Enum
-)
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
+
 
 class Supplier(Base):
     __tablename__ = "suppliers"
@@ -75,9 +75,18 @@ class PurchaseOrder(Base):
 
     product = relationship("Product", back_populates="purchase_orders", lazy="joined")
     supplier = relationship("Supplier", back_populates="purchase_orders", lazy="joined")
-    approval = relationship("Approval", uselist=False, back_populates="purchase_order", lazy="joined")
-    supplier_response = relationship("SupplierResponse", uselist=False, back_populates="purchase_order", lazy="joined")
-    goods_receipt = relationship("GoodsReceipt", uselist=False, back_populates="purchase_order", lazy="joined")
+    approval = relationship(
+        "Approval", uselist=False, back_populates="purchase_order", lazy="joined"
+    )
+    supplier_response = relationship(
+        "SupplierResponse",
+        uselist=False,
+        back_populates="purchase_order",
+        lazy="joined",
+    )
+    goods_receipt = relationship(
+        "GoodsReceipt", uselist=False, back_populates="purchase_order", lazy="joined"
+    )
 
     def to_dict(self):
         prod_name = None
@@ -105,14 +114,28 @@ class PurchaseOrder(Base):
             pass
 
         try:
-            avail_status = self.supplier_response.availability_status if self.supplier_response else None
-            disp_status = self.supplier_response.dispatch_status if self.supplier_response else None
-            avail_qty = self.supplier_response.available_quantity if self.supplier_response else None
+            avail_status = (
+                self.supplier_response.availability_status
+                if self.supplier_response
+                else None
+            )
+            disp_status = (
+                self.supplier_response.dispatch_status
+                if self.supplier_response
+                else None
+            )
+            avail_qty = (
+                self.supplier_response.available_quantity
+                if self.supplier_response
+                else None
+            )
         except Exception:
             pass
 
         try:
-            rec_qty = self.goods_receipt.received_quantity if self.goods_receipt else None
+            rec_qty = (
+                self.goods_receipt.received_quantity if self.goods_receipt else None
+            )
         except Exception:
             pass
 
@@ -125,7 +148,9 @@ class PurchaseOrder(Base):
             "quantity": self.quantity,
             "unit": unit,
             "status": self.status,
-            "created_at": self.created_at.strftime("%Y-%m-%d %H:%M:%S") if self.created_at else None,
+            "created_at": self.created_at.strftime("%Y-%m-%d %H:%M:%S")
+            if self.created_at
+            else None,
             "approval_status": appr_status,
             "availability_status": avail_status,
             "dispatch_status": disp_status,
@@ -138,7 +163,9 @@ class Approval(Base):
     __tablename__ = "approvals"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    purchase_order_id = Column(String(50), ForeignKey("purchase_orders.id"), nullable=False, unique=True)
+    purchase_order_id = Column(
+        String(50), ForeignKey("purchase_orders.id"), nullable=False, unique=True
+    )
     admin_id = Column(String(50), nullable=False)
     approval_status = Column(String(20), nullable=False)  # APPROVED or REJECTED
     approved_at = Column(DateTime, default=datetime.utcnow)
@@ -151,7 +178,9 @@ class Approval(Base):
             "purchase_order_id": self.purchase_order_id,
             "admin_id": self.admin_id,
             "approval_status": self.approval_status,
-            "approved_at": self.approved_at.strftime("%Y-%m-%d %H:%M:%S") if self.approved_at else None,
+            "approved_at": self.approved_at.strftime("%Y-%m-%d %H:%M:%S")
+            if self.approved_at
+            else None,
         }
 
 
@@ -159,11 +188,19 @@ class SupplierResponse(Base):
     __tablename__ = "supplier_responses"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    purchase_order_id = Column(String(50), ForeignKey("purchase_orders.id"), nullable=False, unique=True)
-    availability_status = Column(String(20), nullable=False)  # AVAILABLE or OUT_OF_STOCK
-    dispatch_status = Column(String(20), nullable=False, default="PENDING")  # PENDING or DISPATCHED
+    purchase_order_id = Column(
+        String(50), ForeignKey("purchase_orders.id"), nullable=False, unique=True
+    )
+    availability_status = Column(
+        String(20), nullable=False
+    )  # AVAILABLE or OUT_OF_STOCK
+    dispatch_status = Column(
+        String(20), nullable=False, default="PENDING"
+    )  # PENDING or DISPATCHED
     response_at = Column(DateTime, default=datetime.utcnow)
-    available_quantity = Column(Float, nullable=True)  # Quantity available when PARTIAL_STOCK
+    available_quantity = Column(
+        Float, nullable=True
+    )  # Quantity available when PARTIAL_STOCK
 
     purchase_order = relationship("PurchaseOrder", back_populates="supplier_response")
 
@@ -173,7 +210,9 @@ class SupplierResponse(Base):
             "purchase_order_id": self.purchase_order_id,
             "availability_status": self.availability_status,
             "dispatch_status": self.dispatch_status,
-            "response_at": self.response_at.strftime("%Y-%m-%d %H:%M:%S") if self.response_at else None,
+            "response_at": self.response_at.strftime("%Y-%m-%d %H:%M:%S")
+            if self.response_at
+            else None,
             "available_quantity": self.available_quantity,
         }
 
@@ -182,7 +221,9 @@ class GoodsReceipt(Base):
     __tablename__ = "goods_receipts"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    purchase_order_id = Column(String(50), ForeignKey("purchase_orders.id"), nullable=False, unique=True)
+    purchase_order_id = Column(
+        String(50), ForeignKey("purchase_orders.id"), nullable=False, unique=True
+    )
     received_quantity = Column(Float, nullable=False)
     received_by = Column(String(50), nullable=False)
     received_at = Column(DateTime, default=datetime.utcnow)
@@ -195,7 +236,9 @@ class GoodsReceipt(Base):
             "purchase_order_id": self.purchase_order_id,
             "received_quantity": self.received_quantity,
             "received_by": self.received_by,
-            "received_at": self.received_at.strftime("%Y-%m-%d %H:%M:%S") if self.received_at else None,
+            "received_at": self.received_at.strftime("%Y-%m-%d %H:%M:%S")
+            if self.received_at
+            else None,
         }
 
 
@@ -218,5 +261,7 @@ class AuditLog(Base):
             "entity_id": self.entity_id,
             "actor": self.actor,
             "details": self.details,
-            "created_at": self.created_at.strftime("%Y-%m-%d %H:%M:%S") if self.created_at else None,
+            "created_at": self.created_at.strftime("%Y-%m-%d %H:%M:%S")
+            if self.created_at
+            else None,
         }

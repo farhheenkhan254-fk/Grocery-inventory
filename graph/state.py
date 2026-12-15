@@ -1,45 +1,46 @@
-from typing import TypedDict, Optional, List, Dict, Any
+from typing import Any, TypedDict
+
 
 class GroceryInventoryState(TypedDict, total=False):
     # Product Information
     product_name: str
-    product_id: Optional[int]
-    category: Optional[str]
-    current_stock: Optional[float]
-    minimum_stock: Optional[float]
-    unit: Optional[str]
+    product_id: int | None
+    category: str | None
+    current_stock: float | None
+    minimum_stock: float | None
+    unit: str | None
 
     # Inventory Analysis
-    stock_status: Optional[str]  # "SUFFICIENT", "LOW_STOCK", "OUT_OF_STOCK", "NOT_FOUND"
-    reorder_plan: Optional[Dict[str, Any]]
+    stock_status: str | None  # "SUFFICIENT", "LOW_STOCK", "OUT_OF_STOCK", "NOT_FOUND"
+    reorder_plan: dict[str, Any] | None
     alert_sent: bool
 
     # Procurement & Purchase Order
-    po_id: Optional[str]
-    supplier_id: Optional[int]
-    supplier_name: Optional[str]
-    order_quantity: Optional[float]
+    po_id: str | None
+    supplier_id: int | None
+    supplier_name: str | None
+    order_quantity: float | None
 
     # Human-in-the-loop: Admin Approval
-    approval_status: Optional[str]  # "APPROVED", "REJECTED", "PENDING"
-    admin_id: Optional[str]
-    approval_timestamp: Optional[str]
+    approval_status: str | None  # "APPROVED", "REJECTED", "PENDING"
+    admin_id: str | None
+    approval_timestamp: str | None
 
     # Supplier Interaction
-    supplier_availability: Optional[str]  # "AVAILABLE", "OUT_OF_STOCK"
-    dispatch_status: Optional[str]  # "PENDING", "DISPATCHED"
-    alternative_suppliers: Optional[List[Dict[str, Any]]]
+    supplier_availability: str | None  # "AVAILABLE", "OUT_OF_STOCK"
+    dispatch_status: str | None  # "PENDING", "DISPATCHED"
+    alternative_suppliers: list[dict[str, Any]] | None
 
     # Receiving & Restocking
     goods_received: bool
-    received_quantity: Optional[float]
-    received_by: Optional[str]
+    received_quantity: float | None
+    received_by: str | None
     inventory_updated: bool
-    updated_stock: Optional[float]
+    updated_stock: float | None
 
     # Orchestration & Audit
     current_step: str
     workflow_complete: bool
-    messages: List[str]
-    audit_trail: List[Dict[str, Any]]
-    error: Optional[str]
+    messages: list[str]
+    audit_trail: list[dict[str, Any]]
+    error: str | None

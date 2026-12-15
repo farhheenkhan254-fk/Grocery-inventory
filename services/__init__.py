@@ -1,15 +1,15 @@
-from services.audit_service import audit_service, AuditService
-from services.stock_monitor import stock_monitor, StockMonitorService
-from services.scheduler import inventory_scheduler, InventoryScheduler
-from services.email_service import email_service, EmailService
+from services.audit_service import AuditService, audit_service
+from services.email_service import EmailService, email_service
+from services.scheduler import InventoryScheduler, inventory_scheduler
+from services.stock_monitor import StockMonitorService, stock_monitor
 
 __all__ = [
-    "audit_service",
     "AuditService",
-    "stock_monitor",
-    "StockMonitorService",
-    "inventory_scheduler",
-    "InventoryScheduler",
-    "email_service",
     "EmailService",
+    "InventoryScheduler",
+    "StockMonitorService",
+    "audit_service",
+    "email_service",
+    "inventory_scheduler",
+    "stock_monitor",
 ]

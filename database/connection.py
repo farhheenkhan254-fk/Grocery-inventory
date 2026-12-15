@@ -1,9 +1,11 @@
 import logging
 from pathlib import Path
-from sqlalchemy import create_engine, inspect
-from sqlalchemy.orm import sessionmaker, scoped_session
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import scoped_session, sessionmaker
+
 from app.config import settings
-from database.models import Base, Supplier, Product
+from database.models import Base, Product, Supplier
 
 logger = logging.getLogger("smart_grocery.database")
 
@@ -190,6 +192,7 @@ INITIAL_PRODUCTS = [
     },
 ]
 
+
 def get_engine(db_url: str = None):
     url = db_url or settings.DATABASE_URL
     connect_args = {}
@@ -202,16 +205,28 @@ def get_engine(db_url: str = None):
             # Test connection
             with engine.connect() as conn:
                 pass
-            logger.info(f"Connected to database: {url.split('@')[-1] if '@' in url else url}")
+            logger.info(
+                f"Connected to database: {url.split('@')[-1] if '@' in url else url}"
+            )
         except Exception as e:
-            logger.warning(f"Could not connect to configured DB ({e}). Falling back to local SQLite database.")
+            logger.warning(
+                f"Could not connect to configured DB ({e}). Falling back to local SQLite database."
+            )
             sqlite_path = Path(__file__).resolve().parent.parent / "smart_grocery.db"
-            engine = create_engine(f"sqlite:///{sqlite_path}", connect_args={"check_same_thread": False}, echo=False)
+            engine = create_engine(
+                f"sqlite:///{sqlite_path}",
+                connect_args={"check_same_thread": False},
+                echo=False,
+            )
     return engine
 
+
 engine = get_engine()
-SessionFactory = sessionmaker(autocommit=False, autoflush=False, expire_on_commit=False, bind=engine)
+SessionFactory = sessionmaker(
+    autocommit=False, autoflush=False, expire_on_commit=False, bind=engine
+)
 SessionLocal = scoped_session(SessionFactory)
+
 
 def get_db():
     db = SessionLocal()
@@ -220,19 +235,27 @@ def get_db():
     finally:
         db.close()
 
+
 def init_db(target_engine=None):
     eng = target_engine or engine
     Base.metadata.create_all(bind=eng)
     # Migration: add available_quantity column to supplier_responses if missing
     try:
-        from sqlalchemy import text, inspect
+        from sqlalchemy import inspect, text
+
         inspector = inspect(eng)
         if "supplier_responses" in inspector.get_table_names():
             cols = [c["name"] for c in inspector.get_columns("supplier_responses")]
             if "available_quantity" not in cols:
                 with eng.begin() as conn:
-                    conn.execute(text("ALTER TABLE supplier_responses ADD COLUMN available_quantity FLOAT"))
-                logger.info("Migration: added available_quantity column to supplier_responses table.")
+                    conn.execute(
+                        text(
+                            "ALTER TABLE supplier_responses ADD COLUMN available_quantity FLOAT"
+                        )
+                    )
+                logger.info(
+                    "Migration: added available_quantity column to supplier_responses table."
+                )
     except Exception as e:
         logger.warning(f"Migration check failed (non-fatal): {e}")
     session = SessionFactory(bind=eng)
@@ -240,6 +263,7 @@ def init_db(target_engine=None):
         seed_data(session)
     finally:
         session.close()
+
 
 def seed_data(session):
     # Check if suppliers exist
@@ -249,28 +273,26 @@ def seed_data(session):
             name="Apex Agro Wholesalers",
             slack_user_id="U0CL94EJPU4",
             slack_channel_id="C_SUPPLIER_APEX",
-            contact_email="orders@apexagro.com"
+            contact_email="orders@apexagro.com",
         )
         s2 = Supplier(
             id=2,
             name="Golden Harvest Foods",
             slack_user_id="U_SUPPLIER_GOLDEN",
             slack_channel_id="C_SUPPLIER_GOLDEN",
-            contact_email="sales@goldenharvest.com"
+            contact_email="sales@goldenharvest.com",
         )
         s3 = Supplier(
             id=3,
             name="PureOil Refineries Ltd",
             slack_user_id="U_SUPPLIER_PUREOIL",
             slack_channel_id="C_SUPPLIER_PUREOIL",
-            contact_email="orders@pureoil.com"
+            contact_email="orders@pureoil.com",
         )
         session.add_all([s1, s2, s3])
         session.commit()
 
-    existing_names = {
-        name.casefold() for (name,) in session.query(Product.name).all()
-    }
+    existing_names = {name.casefold() for (name,) in session.query(Product.name).all()}
     new_products = [
         Product(**product)
         for product in INITIAL_PRODUCTS

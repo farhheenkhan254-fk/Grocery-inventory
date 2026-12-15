@@ -1,6 +1,8 @@
-from typing import Literal
+
 from langgraph.graph import END
+
 from graph.state import GroceryInventoryState
+
 
 def route_after_inventory_check(state: GroceryInventoryState) -> str:
     """
@@ -13,6 +15,7 @@ def route_after_inventory_check(state: GroceryInventoryState) -> str:
         return "alert_agent"
     return END
 
+
 def route_after_admin_approval(state: GroceryInventoryState) -> str:
     """
     Conditional Routing after Admin Approval (Human-in-the-loop):
@@ -23,6 +26,7 @@ def route_after_admin_approval(state: GroceryInventoryState) -> str:
     if status == "APPROVED":
         return "procurement_agent"
     return END
+
 
 def route_after_supplier_check(state: GroceryInventoryState) -> str:
     """

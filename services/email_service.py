@@ -1,26 +1,29 @@
-import smtplib
 import logging
-from email.mime.text import MIMEText
+import smtplib
 from email.mime.multipart import MIMEMultipart
-from typing import Dict, Any, List, Optional
+from email.mime.text import MIMEText
+from typing import Any
+
 from app.config import settings
 
 logger = logging.getLogger("smart_grocery.email_service")
+
 
 class EmailService:
     """
     Sends SMTP email notifications to Admin and Wholesalers.
     Reports failure when delivery is disabled or SMTP is unavailable.
     """
+
     def __init__(self):
-        self.sent_emails: List[Dict[str, Any]] = []
+        self.sent_emails: list[dict[str, Any]] = []
 
     def send_email(
         self,
         to_email: str,
         subject: str,
         body_text: str,
-        body_html: Optional[str] = None
+        body_html: str | None = None,
     ) -> bool:
         email_record = {
             "to": to_email,
@@ -50,7 +53,9 @@ class EmailService:
                     part2 = MIMEText(body_html, "html")
                     msg.attach(part2)
 
-                with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
+                with smtplib.SMTP(
+                    settings.SMTP_HOST, settings.SMTP_PORT, timeout=10
+                ) as server:
                     server.starttls()
                     server.login(clean_user, clean_pwd)
                     server.sendmail(clean_user, to_email, msg.as_string())
@@ -70,10 +75,12 @@ class EmailService:
             print("⚠️ [SMTP WARNING] Email not sent: SMTP credentials are missing.")
             return False
 
-    def notify_po_approved_to_wholesaler(self, po: Dict[str, Any]):
+    def notify_po_approved_to_wholesaler(self, po: dict[str, Any]):
         """Notifies Wholesaler of newly approved Purchase Order via email."""
         to_email = settings.SUPPLIER_EMAIL
-        subject = f"🛒 New Approved Purchase Order: {po.get('id')} ({po.get('product_name')})"
+        subject = (
+            f"🛒 New Approved Purchase Order: {po.get('id')} ({po.get('product_name')})"
+        )
         body = (
             f"Dear Wholesaler / Supplier,\n\n"
             f"An approved Purchase Order has been issued by Store Admin.\n\n"
@@ -86,7 +93,7 @@ class EmailService:
         self.send_email(to_email, subject, body)
 
     def notify_low_stock_to_admin(
-        self, product: Dict[str, Any], reorder_plan: Dict[str, Any]
+        self, product: dict[str, Any], reorder_plan: dict[str, Any]
     ) -> bool:
         """Notifies Admin when inventory falls to or below its minimum threshold."""
         product_name = product.get("name") or product.get("product_name")
@@ -103,7 +110,7 @@ class EmailService:
         )
         return self.send_email(settings.ADMIN_EMAIL, subject, body)
 
-    def notify_availability_to_admin(self, po: Dict[str, Any], is_available: bool):
+    def notify_availability_to_admin(self, po: dict[str, Any], is_available: bool):
         """Notifies Admin whether goods are in stock or out of stock."""
         to_email = settings.ADMIN_EMAIL
         if is_available:
@@ -124,10 +131,12 @@ class EmailService:
             )
         self.send_email(to_email, subject, body)
 
-    def notify_dispatch_to_admin(self, po: Dict[str, Any]):
+    def notify_dispatch_to_admin(self, po: dict[str, Any]):
         """Notifies Admin that consignment has been dispatched and is in transit."""
         to_email = settings.ADMIN_EMAIL
-        subject = f"🚚 Consignment Dispatched: PO {po.get('id')} ({po.get('product_name')})"
+        subject = (
+            f"🚚 Consignment Dispatched: PO {po.get('id')} ({po.get('product_name')})"
+        )
         body = (
             f"Hello Admin,\n\n"
             f"The wholesaler has dispatched {po.get('quantity')} {po.get('unit', 'kg')} of {po.get('product_name')}.\n"
@@ -137,7 +146,7 @@ class EmailService:
         )
         self.send_email(to_email, subject, body)
 
-    def notify_goods_receipt_to_all(self, po: Dict[str, Any], new_stock: float):
+    def notify_goods_receipt_to_all(self, po: dict[str, Any], new_stock: float):
         """Notifies both Admin and Wholesaler of successful delivery and restocking."""
         subject = f"🎉 Consignment Received & Restocked: PO {po.get('id')} ({po.get('product_name')})"
         body = (
@@ -149,5 +158,6 @@ class EmailService:
         )
         self.send_email(settings.ADMIN_EMAIL, subject, body)
         self.send_email(settings.SUPPLIER_EMAIL, subject, body)
+
 
 email_service = EmailService()

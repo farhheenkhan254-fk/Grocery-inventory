@@ -1,9 +1,11 @@
 import logging
+
 from langgraph.checkpoint.memory import MemorySaver
 
 logger = logging.getLogger("smart_grocery.graph.checkpoint")
 
 _memory_checkpointer = MemorySaver()
+
 
 def get_checkpointer() -> MemorySaver:
     """

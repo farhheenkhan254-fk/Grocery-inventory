@@ -1,10 +1,13 @@
 import logging
+
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+
 from app.config import settings
 from services.stock_monitor import stock_monitor
 
 logger = logging.getLogger("smart_grocery.scheduler")
+
 
 class InventoryScheduler:
     def __init__(self, monitor_service=stock_monitor):
@@ -26,7 +29,7 @@ class InventoryScheduler:
             trigger=IntervalTrigger(seconds=seconds),
             id="inventory_stock_monitor_job",
             name="Periodic Grocery Stock Level Monitor",
-            replace_existing=True
+            replace_existing=True,
         )
         self.scheduler.start()
         self._is_running = True
@@ -46,11 +49,14 @@ class InventoryScheduler:
         try:
             result = self.monitor_service.run_monitor_cycle()
             if result["low_stock_detected"] > 0:
-                logger.info(f"Scan complete: {result['low_stock_detected']} items require reorder.")
+                logger.info(
+                    f"Scan complete: {result['low_stock_detected']} items require reorder."
+                )
         except Exception as e:
             logger.error(f"Error during scheduled stock check: {e}")
 
     def trigger_now(self):
         return self.monitor_service.run_monitor_cycle()
+
 
 inventory_scheduler = InventoryScheduler()
