@@ -2,10 +2,10 @@
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-orange.svg)](https://langchain-ai.github.io/langgraph/)
-[![Slack Bolt](https://img.shields.io/badge/Integration-Slack%20Bolt-4A154B.svg)](https://slack.dev/bolt-python/)
-[![SQLAlchemy](https://img.shields.io/badge/ORM-SQLAlchemy%202.0-red.svg)](https://www.sqlalchemy.org/)
+[![Slack Bolt](<https://img.shields.io/badge/Integration-Slack%20Bolt-4A154B.svg>)](https://slack.dev/bolt-python/)
+[![SQLAlchemy](<https://img.shields.io/badge/ORM-SQLAlchemy%202.0-red.svg>)](https://www.sqlalchemy.org/)
 [![Streamlit](https://img.shields.io/badge/Frontend-Streamlit-FF4B4B.svg)](https://streamlit.io/)
-[![Pytest](https://img.shields.io/badge/Tests-17%20Passed-brightgreen.svg)](https://pytest.org/)
+[![Pytest](<https://img.shields.io/badge/Tests-17%20Passed-brightgreen.svg>)](https://pytest.org/)
 
 > A demo-ready grocery inventory and procurement app built with Python, Streamlit, and LangGraph.
 > Track stock, plan replenishment, and manage supplier orders with human approval before purchasing.
@@ -39,7 +39,7 @@ Then open [http://localhost:8501](http://localhost:8501). No API keys are needed
 3. [AI Agents Roster](#2-ai-agents-roster)
 4. [LangGraph StateGraph Workflow](#3-langgraph-stategraph-workflow)
 5. [Key Business Rules](#4-key-business-rules)
-6. [Slack Integration & Channels](#5-slack-integration--channels)
+6. [Slack Integration &amp; Channels](#5-slack-integration--channels)
 7. [Database Design](#6-database-design)
 8. [Run Commands](#7-run-commands)
 9. [Live Presentation Demo Scenarios](#8-live-presentation-demo-scenarios)
@@ -122,16 +122,16 @@ The system orchestrates 8 specialized AI agents governed by a **LangGraph StateG
 
 ## 2. AI Agents Roster
 
-| Agent | Responsibility | Primary Interface / Channel |
-|---|---|---|
-| **Supervisor Agent** | Coordinates multi-agent lifecycle, resolves state transitions, routes execution branches. | LangGraph Coordinator |
-| **Inventory Monitoring Agent** | Scans product catalog, evaluates threshold conditions, detects low-stock and stockouts. | Database / Inventory Scanner |
-| **Planner Agent** | Calculates suggested reorder quantities using safety stock formulas; prepares purchase plan. *Never auto-approves.* | Procurement Engine / Groq LLM |
-| **Alert Agent** | Dispatches immediate Slack alerts with product name, current stock, threshold, and suggested order. | `#inventory-alerts` |
-| **Admin Approval Agent** | Dispatches interactive Approve/Reject Block Kit cards; validates role permissions. | `#admin-approvals` |
-| **Procurement Agent** | Creates formal Purchase Orders in DB, validates against duplicate active orders, and sends POs to Wholesalers. | `#purchase-orders` |
-| **Supplier Agent** | Allows Wholesalers to confirm availability or Out of Stock; prompts dispatch; suggests alternative vendors on stockout. | `#purchase-orders` & `#supplier-updates` |
-| **Notification Agent** | Broadcasts dispatch advisories, delivery arrivals, executive summaries, and restocking confirmations. | `#supplier-updates` & `#inventory-reports` |
+| Agent                                | Responsibility                                                                                                          | Primary Interface / Channel                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| **Supervisor Agent**           | Coordinates multi-agent lifecycle, resolves state transitions, routes execution branches.                               | LangGraph Coordinator                          |
+| **Inventory Monitoring Agent** | Scans product catalog, evaluates threshold conditions, detects low-stock and stockouts.                                 | Database / Inventory Scanner                   |
+| **Planner Agent**              | Calculates suggested reorder quantities using safety stock formulas; prepares purchase plan. *Never auto-approves.*   | Procurement Engine / Groq LLM                  |
+| **Alert Agent**                | Dispatches immediate Slack alerts with product name, current stock, threshold, and suggested order.                     | `#inventory-alerts`                          |
+| **Admin Approval Agent**       | Dispatches interactive Approve/Reject Block Kit cards; validates role permissions.                                      | `#admin-approvals`                           |
+| **Procurement Agent**          | Creates formal Purchase Orders in DB, validates against duplicate active orders, and sends POs to Wholesalers.          | `#purchase-orders`                           |
+| **Supplier Agent**             | Allows Wholesalers to confirm availability or Out of Stock; prompts dispatch; suggests alternative vendors on stockout. | `#purchase-orders` & `#supplier-updates`   |
+| **Notification Agent**         | Broadcasts dispatch advisories, delivery arrivals, executive summaries, and restocking confirmations.                   | `#supplier-updates` & `#inventory-reports` |
 
 ---
 
@@ -181,14 +181,18 @@ graph TD
 The system integrates with Slack Bolt and SDK with interactive Block Kit buttons, real-time Socket Mode listener, role-based authorization, and automated multi-party email alerts.
 
 ### Roles Clarification: Do You Need 3 Accounts?
+
 **NO.** In this supply chain architecture, **Wholesaler and Supplier are the exact same entity**:
+
 - **Role 1: Store Admin (`U0CL03S65SR`)** — Monitors inventory, reviews low stock alerts, approves purchase orders, and confirms physical receipt of goods at the dock.
 - **Role 2: Wholesaler / Supplier (`U0CL94EJPU4`)** — Receives approved purchase orders, confirms stock availability (`In Stock` / `Out of Stock`), and confirms consignment dispatch.
 
 > **💡 Solo Presentation Mode:** If you are presenting alone from a single Slack account, the system automatically permits your account to test both Admin and Wholesaler buttons seamlessly without permission blocks!
 
 ### Channel Visibility: How to Show Only Relevant Channels to Wholesaler
+
 To make Admin channels hidden from the Wholesaler:
+
 1. **Admin-Only Channels (Make Private 🔒):**
    - `#admin-approvals` — Click channel name -> **Settings** -> Change to **Private Channel**. Invite only Admin (`@Admin`) and `@GroceryAgent`.
    - `#inventory-alerts` — Private channel (Admin + bot).
@@ -200,13 +204,15 @@ To make Admin channels hidden from the Wholesaler:
 *Result:* When the Wholesaler logs in, they only see `#purchase-orders` and `#supplier-updates`!
 
 ### Automated Multi-Party Email Alerts
+
 In addition to Slack, the system sends automated email notifications via `services/email_service.py`:
+
 - **When stock reaches or falls below its minimum:** Low-stock alert sent to the Admin.
 - **When Admin Approves PO:** Purchase Order email sent to Wholesaler's email (`orders@apexagro.com`).
 - **When Wholesaler Confirms Stock:** Availability update email sent to Admin (`admin@groceryinventory.com`).
 - **When Wholesaler Dispatches:** Consignment in-transit tracking email sent to Admin.
 - **When Goods are Received:** Restocking confirmation email sent to both Admin and Wholesaler.
-*(For live delivery, set `SMTP_USER`, `SMTP_PASSWORD`, `ADMIN_EMAIL`, and `SUPPLIER_EMAIL` in `.env` to the real sender and recipient accounts. Without SMTP credentials, no email is sent; the dashboard reports the failed low-stock notification and logs an SMTP warning. The Wholesaler email is sent after Admin approval, not at the initial low-stock alert.)*
+  *(For live delivery, set `SMTP_USER`, `SMTP_PASSWORD`, `ADMIN_EMAIL`, and `SUPPLIER_EMAIL` in `.env` to the real sender and recipient accounts. Without SMTP credentials, no email is sent; the dashboard reports the failed low-stock notification and logs an SMTP warning. The Wholesaler email is sent after Admin approval, not at the initial low-stock alert.)*
 
 ---
 
@@ -262,7 +268,9 @@ Keep the Slack bot and dashboard running in separate terminals when using the li
 Follow this guide for a seamless **5 to 10 minute live presentation**.
 
 ### 🖥️ Recommended Screen Setup (Split Screen)
+
 Arrange your display side-by-side:
+
 - **Left 50% of Screen:** Web Browser opened to **Streamlit Dashboard** (`http://localhost:8501`).
 - **Right 50% of Screen:** **Slack App / Browser** showing the `Grocery Inventory` workspace.
 
@@ -285,6 +293,7 @@ Arrange your display side-by-side:
 ### 🎭 Step-by-Step Presentation Script
 
 #### 🟢 Part 1: System Intro (1 Minute)
+
 1. **Show Left Screen (Streamlit):**
    - Point out the product catalog. Highlight **Basmati Rice**:
      - Current Stock: `20.0 kg`
@@ -298,41 +307,42 @@ Arrange your display side-by-side:
 #### 🟢 Part 2: Scenario 1 — Full Procurement Lifecycle (5 Minutes)
 
 1. **Trigger Stock Drop (Left Screen - Streamlit):**
+
    - In Tab 1 (*Inventory & Simulator*), scroll down to **Stock Adjustment Simulator**.
    - Select **Basmati Rice**.
    - Set stock level to **`5.0`** kg (below the `10.0 kg` threshold).
    - Click **"Update Stock & Run Agent Workflow"**.
    - *Tell Audience: "Customer purchases have drawn stock down to 5 kg. The Inventory Monitoring Agent immediately flags this below minimum safety levels."*
-
 2. **Check Low Stock Alert (Right Screen - Slack):**
+
    - Click channel **`#inventory-alerts`**.
    - Show the **Alert Agent** message:
      - Product: *Basmati Rice*
      - Current Stock: *5.0 kg* | Minimum: *10.0 kg* | Suggested Reorder: *50.0 kg*.
-
 3. **Admin Authorizes Procurement (Right Screen - Slack):**
+
    - Switch to channel **`#admin-approvals`**.
    - Show the interactive card sent by the **Admin Approval Agent** with `PO Number`.
    - As Admin (`U0CL03S65SR`), click the green button: **`[✅ Approve Purchase]`**.
    - *Tell Audience: "Safety Rule: The AI cannot spend money on its own. It requires authenticated Admin approval."*
-
 4. **Wholesaler Receives PO (Right Screen - Slack):**
+
    - Switch to channel **`#purchase-orders`**.
    - Show the message sent by the **Procurement Agent** addressed to *Apex Agro Wholesalers*.
    - As Wholesaler (`U0CL94EJPU4`), click: **`[📦 In Stock - Confirm Availability]`**.
-
 5. **Wholesaler Dispatches Goods (Right Screen - Slack):**
+
    - Switch to channel **`#supplier-updates`**.
    - Show the consignment prompt. As Wholesaler, click: **`[🚚 Confirm Consignment Dispatch]`**.
    - **Crucial Rule to highlight to audience:**
      *Look at the Streamlit screen on the left — stock is STILL 5.0 kg! Dispatched goods are in transit and must NOT be added to store inventory yet.*
-
 6. **Store Confirms Goods Arrival (Right Screen - Slack):**
+
    - Switch back to channel **`#admin-approvals`**.
    - The consignment arrives physically at the loading dock.
    - Admin clicks: **`[📥 Confirm Physical Goods Received]`**.
-
 7. **Verify Inventory Restocked (Both Screens):**
+
    - In Slack, open **`#inventory-reports`**: See the Restocking Confirmation: `+50.0 kg received. Updated Stock: 55.0 kg`.
    - Look at the **Left Screen (Streamlit)**: Click *Refresh* or view Tab 1 — Basmati Rice stock has automatically updated from **5.0 kg to 55.0 kg**!
 
@@ -390,11 +400,13 @@ To connect the application to a live Slack workspace:
 3. Enable **Socket Mode** and generate an **App-Level Token** (`xapp-...`) with `connections:write`.
 4. Install the App to your workspace and copy the **Bot User OAuth Token** (`xoxb-...`) and **Signing Secret**.
 5. Copy `.env.example` to `.env` and fill in the values:
+
 ```env
 SLACK_BOT_TOKEN=xoxb-your-token
 SLACK_APP_TOKEN=xapp-your-token
 SLACK_SIGNING_SECRET=your-signing-secret
 ```
+
 6. Create the 5 channels (`#inventory-alerts`, `#admin-approvals`, `#purchase-orders`, `#supplier-updates`, `#inventory-reports`) and invite the `@GroceryAgent` bot.
 
 ---
@@ -408,6 +420,7 @@ Run the comprehensive test suite with `pytest`:
 ```
 
 ### Test Coverage Summary:
+
 - `tests/test_stock_detection.py` — Stock threshold checks (sufficient, low stock, stockout, planner formulas).
 - `tests/test_approvals.py` — Admin approvals, rejections, duplicate active order prevention.
 - `tests/test_supplier_responses.py` — Wholesaler availability confirmation and out-of-stock alternative recommendation.
@@ -494,6 +507,7 @@ smart_grocery_agent/
 ## 12. Multi-Item Batch Approval & Supplier-Adjusted Quantity
 
 ### 12.1 Batch Approval (Multiple Items, One Click)
+
 Store Admin can select **one or multiple** low-stock items from the procurement plan, set an adjusted order quantity for each item (must be **≤ suggested reorder quantity**), and approve all selected Purchase Orders in a single action:
 
 1. Planner Agent prepares per-item reorder plans (never auto-approves).
@@ -502,6 +516,7 @@ Store Admin can select **one or multiple** low-stock items from the procurement 
 4. Email notification is sent to each Wholesaler; Admin gets Slack + email confirmation.
 
 ### 12.2 Supplier-Adjusted Quantity (Low Stock / Partial Availability)
+
 If a Wholesaler cannot supply the full requested quantity:
 
 1. Supplier reports **partial availability** with an adjusted quantity.
@@ -510,16 +525,18 @@ If a Wholesaler cannot supply the full requested quantity:
 4. If Admin rejects the adjustment, the PO is cancelled.
 
 ### 12.3 Notifications on Both Outcomes (Available / Out of Stock)
+
 For **every** supplier response, Admin receives **both Slack and email** notifications:
 
-| Outcome | Slack channel | Email |
-|---------|---------------|-------|
+| Outcome              | Slack channel                                | Email           |
+| -------------------- | -------------------------------------------- | --------------- |
 | In Stock / Available | `#admin-approvals` & `#supplier-updates` | `ADMIN_EMAIL` |
-| Out of Stock | `#admin-approvals` & `#inventory-alerts` | `ADMIN_EMAIL` |
+| Out of Stock         | `#admin-approvals` & `#inventory-alerts` | `ADMIN_EMAIL` |
 
 Out-of-Stock alerts also list registered alternative wholesalers so Admin can reassign the PO.
 
 ### 12.4 Safety Rules Preserved
+
 - No automatic purchases — Admin sign-off remains mandatory for every PO and every quantity adjustment.
 - Stock does **not** increase at dispatch time; it increases only after Admin confirms physical goods receipt.
 - Duplicate active POs per SKU are still blocked.
