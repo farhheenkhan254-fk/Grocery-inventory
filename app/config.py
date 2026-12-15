@@ -4,6 +4,32 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List, Optional
 
+
+import json
+
+def load_streamlit_secrets():
+    try:
+        import streamlit as st
+
+        for key in st.secrets:
+            value = st.secrets[key]
+
+            if isinstance(value, (list, dict)):
+                value = json.dumps(value)
+            elif isinstance(value, bool):
+                value = str(value).lower()
+            else:
+                value = str(value)
+
+            os.environ.setdefault(key, value)
+
+    except Exception as e:
+        print(f"Streamlit Secrets not available: {e}")
+
+
+load_streamlit_secrets()
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 class Settings(BaseSettings):
