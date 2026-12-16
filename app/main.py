@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from database.connection import init_db, engine
 
 # Add project root to sys.path
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -216,6 +217,18 @@ def run_streamlit_app():
         else "SQLite (smart_grocery.db)"
     )
     st.sidebar.caption(f"**Database:** {db_type}")
+    st.sidebar.write(f"Active database: {engine.dialect.name}")
+
+    try:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+
+        st.sidebar.success("Database connection: Connected")
+
+    except Exception as e:
+        st.sidebar.error(
+            f"Database connection failed: {type(e).__name__}"
+        )
 
     # Scheduler controls
     scheduler_running = inventory_scheduler.is_running()
