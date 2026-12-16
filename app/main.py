@@ -2,7 +2,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from database.connection import init_db, engine
+# from database.connection import init_db, engine
 
 # Add project root to sys.path
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -10,7 +10,7 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from app.config import settings
-from database.connection import init_db
+from database.connection import init_db,engine
 from database.repository import repo
 from graph.builder import workflow_controller
 from services.audit_service import audit_service
