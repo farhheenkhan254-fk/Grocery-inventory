@@ -46,8 +46,10 @@ class Settings(BaseSettings):
     # Database Configuration (MySQL support with automatic SQLite fallback)
     DATABASE_URL: str = Field(
         default="sqlite:///smart_grocery.db",
-        description="SQLAlchemy DB URL (e.g., mysql+pymysql://user:pass@localhost:3306/grocery_db or sqlite:///smart_grocery.db)",
-    )
+        # description="SQLAlchemy DB URL (e.g., mysql+pymysql://user:pass@localhost:3306/grocery_db or sqlite:///smart_grocery.db)",
+        description="SQLAlchemy database connection URL",
+)
+
 
     # Groq LLM Configuration
     GROQ_API_KEY: str | None = None

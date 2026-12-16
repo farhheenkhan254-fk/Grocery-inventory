@@ -193,32 +193,66 @@ INITIAL_PRODUCTS = [
 ]
 
 
+# def get_engine(db_url: str = None):
+#     url = db_url or settings.DATABASE_URL
+#     connect_args = {}
+#     if url.startswith("sqlite"):
+#         connect_args["check_same_thread"] = False
+#         engine = create_engine(url, connect_args=connect_args, echo=False)
+#     else:
+#         try:
+#             engine = create_engine(url, pool_pre_ping=True, echo=False)
+#             # Test connection
+#             with engine.connect() as conn:
+#                 pass
+#             logger.info(
+#                 f"Connected to database: {url.split('@')[-1] if '@' in url else url}"
+#             )
+#         except Exception as e:
+#             logger.warning(
+#                 f"Could not connect to configured DB ({e}). Falling back to local SQLite database."
+#             )
+#             sqlite_path = Path(__file__).resolve().parent.parent / "smart_grocery.db"
+#             engine = create_engine(
+#                 f"sqlite:///{sqlite_path}",
+#                 connect_args={"check_same_thread": False},
+#                 echo=False,
+#             )
+#     return engine
+
 def get_engine(db_url: str = None):
     url = db_url or settings.DATABASE_URL
-    connect_args = {}
+
+    if url.startswith("mysql://"):
+        url = url.replace("mysql://", "mysql+pymysql://", 1)
+
     if url.startswith("sqlite"):
-        connect_args["check_same_thread"] = False
-        engine = create_engine(url, connect_args=connect_args, echo=False)
-    else:
+        return create_engine(
+            url,
+            connect_args={"check_same_thread": False},
+            echo=False,
+        )
+
+    if url.startswith("mysql+pymysql://"):
+        eng = create_engine(
+            url,
+            pool_pre_ping=True,
+            echo=False,
+            connect_args={"connect_timeout": 15},
+        )
+
         try:
-            engine = create_engine(url, pool_pre_ping=True, echo=False)
-            # Test connection
-            with engine.connect() as conn:
-                pass
-            logger.info(
-                f"Connected to database: {url.split('@')[-1] if '@' in url else url}"
-            )
-        except Exception as e:
-            logger.warning(
-                f"Could not connect to configured DB ({e}). Falling back to local SQLite database."
-            )
-            sqlite_path = Path(__file__).resolve().parent.parent / "smart_grocery.db"
-            engine = create_engine(
-                f"sqlite:///{sqlite_path}",
-                connect_args={"check_same_thread": False},
-                echo=False,
-            )
-    return engine
+            with eng.connect():
+                logger.info("Connected to configured MySQL database.")
+        except Exception:
+            eng.dispose()
+            logger.exception("MySQL database connection failed.")
+            raise
+
+        return eng
+
+    raise ValueError("Unsupported DATABASE_URL database type.")
+
 
 
 engine = get_engine()
