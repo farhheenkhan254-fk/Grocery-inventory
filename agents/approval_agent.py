@@ -72,7 +72,7 @@ class AdminApprovalAgent:
             "success": True,
             "status": status,
             "po": updated_po,
-            "approved_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
+            "approved_at": datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M:%S"),
         }
 
 

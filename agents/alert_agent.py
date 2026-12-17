@@ -22,7 +22,7 @@ class AlertAgent:
         self, product: dict[str, Any], reorder_plan: dict[str, Any]
     ) -> dict[str, Any]:
         payload = format_low_stock_alert_blocks(product, reorder_plan)
-        res = slack_service.post_message(
+        slack_service.post_message(
             channel=CHANNEL_INVENTORY_ALERTS,
             text=payload["text"],
             blocks=payload["blocks"],

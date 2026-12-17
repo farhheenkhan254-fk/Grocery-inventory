@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+
 # from database.connection import init_db, engine
 
 # Add project root to sys.path
@@ -10,7 +11,7 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from app.config import settings
-from database.connection import init_db,engine
+from database.connection import engine, init_db
 from database.repository import repo
 from graph.builder import workflow_controller
 from services.audit_service import audit_service
@@ -82,7 +83,7 @@ def run_cli_scenario(scenario_number: int):
 
         # Step 5: Wholesaler Confirms Available
         print(f"\n[STEP 5] Wholesaler clicks [In Stock - Available] for PO {po_id}...")
-        avail_res = slack_service.simulate_button_action(
+        slack_service.simulate_button_action(
             "supplier_confirm_available", po_id, "U_SUPPLIER_APEX"
         )
         print(" -> Wholesaler response: AVAILABLE. Dispatch button prompted.")
@@ -91,10 +92,11 @@ def run_cli_scenario(scenario_number: int):
         print(
             f"\n[STEP 6] Wholesaler clicks [Confirm Consignment Dispatch] for PO {po_id}..."
         )
-        disp_res = slack_service.simulate_button_action(
+        slack_service.simulate_button_action(
             "supplier_confirm_dispatch", po_id, "U_SUPPLIER_APEX"
         )
         p_check = repo.get_product_by_name("Basmati Rice")
+        print(" -> PO Status: DISPATCHED. Goods in transit.")
         print(" -> PO Status: DISPATCHED. Goods in transit.")
         print(
             f" -> Business Rule Check: Stock at dispatch time is {p_check['current_stock']} {p_check['unit']} (Unchanged!)."
@@ -225,7 +227,7 @@ def run_streamlit_app():
 
         st.sidebar.success("Database connection: Connected")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         st.sidebar.error(
             f"Database connection failed: {type(e).__name__}"
         )
@@ -585,7 +587,7 @@ def run_streamlit_app():
                                         ):
                                             try:
                                                 items = json.loads(raw_value)
-                                            except Exception:
+                                            except Exception:  # noqa: BLE001
                                                 items = []
                                             res = interactive_handlers.handle_batch_admin_approval(
                                                 items, admin_id
@@ -731,7 +733,7 @@ def main():
         choices=[1, 2],
         help="Run presentation demo scenario 1 or 2",
     )
-    args, unknown = parser.parse_known_args()
+    args, _unknown = parser.parse_known_args()
 
     if args.cli or args.scenario:
         scenario = args.scenario or 1

@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-from sqlalchemy import create_engine, inspect, MetaData, select, func
+from sqlalchemy import MetaData, create_engine, func, inspect, select
 from sqlalchemy.engine import make_url
 
 from database.models import Base
@@ -80,8 +80,7 @@ def main():
 
         print("\nCopying records:")
 
-        with sqlite_engine.connect() as source_conn:
-            with mysql_engine.begin() as target_conn:
+        with sqlite_engine.connect() as source_conn, mysql_engine.begin() as target_conn:
                 for table_name in TABLE_ORDER:
                     source_table = source_metadata.tables[table_name]
                     target_table = Base.metadata.tables[table_name]
@@ -102,8 +101,7 @@ def main():
 
         success = True
 
-        with sqlite_engine.connect() as source_conn:
-            with mysql_engine.connect() as target_conn:
+        with sqlite_engine.connect() as source_conn, mysql_engine.connect() as target_conn:
                 for table_name in TABLE_ORDER:
                     source_table = source_metadata.tables[table_name]
                     target_table = Base.metadata.tables[table_name]

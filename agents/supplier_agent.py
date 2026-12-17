@@ -10,7 +10,6 @@ from slack.slack_app import (
     CHANNEL_SUPPLIER_UPDATES,
     slack_service,
 )
-
 from tools.notification_tools import (
     format_adjusted_quantity_confirmation_blocks,
     format_availability_admin_notify_blocks,

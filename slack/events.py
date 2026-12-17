@@ -79,8 +79,7 @@ class SlackAuthValidator:
             user_id in settings.SUPPLIER_USER_IDS
             or user_id == "U0CL94EJPU4"
             or user_id == "U0CL03S65SR"
-            or user_id.startswith("U_SUPPLIER")
-            or user_id.startswith("U_ADMIN")
+            or user_id.startswith(("U_SUPPLIER", "U_ADMIN"))
         )
 
 

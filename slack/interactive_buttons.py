@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from database.repository import repo
 from services.email_service import email_service
@@ -294,7 +294,7 @@ class InteractiveButtonHandlers:
         po_id: str,
         supplier_user_id: str,
         is_available: bool,
-        available_quantity: Optional[float] = None,
+        available_quantity: float | None = None,
     ) -> dict[str, Any]:
         """Wholesaler responds Full / Partial / Out of Stock with explicit quantity."""
         if not slack_auth.is_authorized_supplier(supplier_user_id):

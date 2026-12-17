@@ -8,8 +8,8 @@ def calculate_reorder_plan(
     current_stock: float,
     minimum_stock: float,
     base_reorder: float,
-    lead_time_days: int = None,
-    safety_factor: float = None,
+    lead_time_days: int | None = None,
+    safety_factor: float | None = None,
 ) -> dict[str, Any]:
     """
     Planner rule: calculates suggested reorder quantity considering minimum stock deficit,
@@ -17,7 +17,6 @@ def calculate_reorder_plan(
     Never approves a purchase automatically.
     """
     lead_time = lead_time_days or settings.DEFAULT_LEAD_TIME_DAYS
-    factor = safety_factor or settings.SAFETY_STOCK_FACTOR
 
     deficit = max(0.0, minimum_stock - current_stock)
     # Standard reorder quantity is base_reorder, expanding if deficit exceeds base batch

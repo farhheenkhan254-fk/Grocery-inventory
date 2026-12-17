@@ -53,7 +53,7 @@ class SlackSimulator:
             "text": text,
             "blocks": blocks or [],
             "timestamp": datetime.now().strftime("%H:%M:%S"),
-            "iso_time": datetime.utcnow().isoformat(),
+            "iso_time": datetime.now(datetime.UTC).isoformat(),
         }
         self.channels[ch_name].append(message_obj)
         logger.info(f"[SLACK DEMO -> #{ch_name}] {text}")
@@ -92,7 +92,7 @@ class SlackService:
                 self.web_client = WebClient(token=settings.SLACK_BOT_TOKEN)
                 self._register_bolt_handlers()
                 logger.info("Real Slack Bolt app initialized successfully.")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(
                     f"Could not initialize real Slack client: {e}. Falling back to demo mode."
                 )
@@ -147,7 +147,6 @@ class SlackService:
         def on_partial(ack, body, client):
             ack()
             po_id = body["actions"][0]["value"]
-            user_id = body["user"]["id"]
             try:
                 client.views_open(
                     trigger_id=body["trigger_id"],
@@ -183,7 +182,7 @@ class SlackService:
                         "close": {"type": "plain_text", "text": "Cancel"},
                     },
                 )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not open partial stock modal: {e}")
                 client.chat_postMessage(
                     channel=body["channel"]["id"],
@@ -199,7 +198,7 @@ class SlackService:
                 available_qty = float(
                     state["partial_qty_block"]["partial_qty_input"]["value"]
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001
                 ack(
                     response_action="errors",
                     errors={
@@ -265,7 +264,7 @@ class SlackService:
             try:
                 po_id, qty = value.rsplit(":", 1)
                 qty = float(qty)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 client.chat_postMessage(
                     channel=body["channel"]["id"],
                     text="❌ Invalid adjusted quantity payload.",
@@ -317,7 +316,7 @@ class SlackService:
             value = body["actions"][0]["value"]
             try:
                 items = json.loads(value)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 client.chat_postMessage(
                     channel=body["channel"]["id"], text="❌ Invalid batch payload."
                 )
@@ -437,7 +436,7 @@ class SlackService:
                         "api_response": api_res.data,
                         "demo_id": sim_res["message"]["id"],
                     }
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Slack post attempt {attempt + 1} failed: {e}")
                     if attempt == retries:
                         logger.error(

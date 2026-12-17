@@ -217,7 +217,7 @@ class PlannerAgent:
                 )
                 execution_status = "llm_success"
 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(
                     "Groq LLM planner call failed (%s); "
                     "using rule justification.",

@@ -47,7 +47,7 @@ class Product(Base):
         supp_name = None
         try:
             supp_name = self.supplier.name if self.supplier else None
-        except Exception:
+        except Exception:  # noqa: BLE001
             supp_name = None
         return {
             "id": self.id,
@@ -100,17 +100,17 @@ class PurchaseOrder(Base):
         try:
             prod_name = self.product.name if self.product else None
             unit = self.product.unit if self.product else "units"
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         try:
             supp_name = self.supplier.name if self.supplier else None
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         try:
             appr_status = self.approval.approval_status if self.approval else None
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         try:
@@ -129,14 +129,14 @@ class PurchaseOrder(Base):
                 if self.supplier_response
                 else None
             )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         try:
             rec_qty = (
                 self.goods_receipt.received_quantity if self.goods_receipt else None
             )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         return {

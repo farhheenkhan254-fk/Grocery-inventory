@@ -50,7 +50,7 @@ class StockMonitorService:
                     triggered_workflows.append(
                         {"product": item["product_name"], "result": res}
                     )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.error(
                         f"Error executing workflow for {item['product_name']}: {e}"
                     )

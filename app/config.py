@@ -22,7 +22,7 @@ def load_streamlit_secrets():
 
             os.environ.setdefault(key, value)
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"Streamlit Secrets not available: {e}")
 
 

@@ -1,5 +1,4 @@
 import logging
-from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker
@@ -220,7 +219,7 @@ INITIAL_PRODUCTS = [
 #             )
 #     return engine
 
-def get_engine(db_url: str = None):
+def get_engine(db_url: str | None = None):
     url = db_url or settings.DATABASE_URL
 
     if url.startswith("mysql://"):
@@ -290,7 +289,7 @@ def init_db(target_engine=None):
                 logger.info(
                     "Migration: added available_quantity column to supplier_responses table."
                 )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"Migration check failed (non-fatal): {e}")
     session = SessionFactory(bind=eng)
     try:

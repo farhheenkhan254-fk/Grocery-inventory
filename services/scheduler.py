@@ -15,7 +15,7 @@ class InventoryScheduler:
         self.monitor_service = monitor_service
         self._is_running = False
 
-    def start(self, interval_seconds: int = None):
+    def start(self, interval_seconds: int | None = None):
         """
         Starts the APScheduler background stock monitoring job.
         """
@@ -52,7 +52,7 @@ class InventoryScheduler:
                 logger.info(
                     f"Scan complete: {result['low_stock_detected']} items require reorder."
                 )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"Error during scheduled stock check: {e}")
 
     def trigger_now(self):
