@@ -2,7 +2,7 @@ import json
 import logging
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from app.config import settings
@@ -53,7 +53,7 @@ class SlackSimulator:
             "text": text,
             "blocks": blocks or [],
             "timestamp": datetime.now().strftime("%H:%M:%S"),
-            "iso_time": datetime.now(datetime.UTC).isoformat(),
+            "iso_time": datetime.now(timezone.utc).isoformat(),
         }
         self.channels[ch_name].append(message_obj)
         logger.info(f"[SLACK DEMO -> #{ch_name}] {text}")

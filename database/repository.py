@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -181,7 +181,7 @@ class GroceryRepository:
 
         po_id = (
             po_id
-            or f"PO-{datetime.now(datetime.UTC).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+            or f"PO-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
         )
         with self.get_session() as session:
             po = PurchaseOrder(
@@ -190,7 +190,7 @@ class GroceryRepository:
                 supplier_id=supplier_id,
                 quantity=float(quantity),
                 status="PENDING_APPROVAL",
-                created_at=datetime.now(datetime.UTC),
+                created_at=datetime.now(timezone.utc),
             )
             session.add(po)
             session.commit()
@@ -275,13 +275,13 @@ class GroceryRepository:
             if existing_approval:
                 existing_approval.approval_status = status
                 existing_approval.admin_id = admin_id
-                existing_approval.approved_at = datetime.now(datetime.UTC)
+                existing_approval.approved_at = datetime.now(timezone.utc)
             else:
                 appr = Approval(
                     purchase_order_id=po_id,
                     admin_id=admin_id,
                     approval_status=status,
-                    approved_at=datetime.now(datetime.UTC),
+                    approved_at=datetime.now(timezone.utc),
                 )
                 session.add(appr)
 
@@ -360,14 +360,14 @@ class GroceryRepository:
             if existing_approval:
                 existing_approval.approval_status = "APPROVED"
                 existing_approval.admin_id = admin_id
-                existing_approval.approved_at = datetime.now(datetime.UTC)
+                existing_approval.approved_at = datetime.now(timezone.utc)
             else:
                 session.add(
                     Approval(
                         purchase_order_id=po_id,
                         admin_id=admin_id,
                         approval_status="APPROVED",
-                        approved_at=datetime.now(datetime.UTC),
+                        approved_at=datetime.now(timezone.utc),
                     )
                 )
             session.commit()
@@ -416,14 +416,14 @@ class GroceryRepository:
                     purchase_order_id=po_id,
                     availability_status=availability_status,
                     dispatch_status=dispatch_status,
-                    response_at=datetime.now(datetime.UTC),
+                    response_at=datetime.now(timezone.utc),
                     available_quantity=available_quantity,
                 )
                 session.add(resp)
             else:
                 resp.availability_status = availability_status
                 resp.dispatch_status = dispatch_status
-                resp.response_at = datetime.now(datetime.UTC)
+                resp.response_at = datetime.now(timezone.utc)
                 resp.available_quantity = available_quantity
 
             if availability_status == "OUT_OF_STOCK":
@@ -469,7 +469,7 @@ class GroceryRepository:
                 purchase_order_id=po_id,
                 received_quantity=float(received_quantity),
                 received_by=received_by,
-                received_at=datetime.now(datetime.UTC),
+                received_at=datetime.now(timezone.utc),
             )
             session.add(receipt)
             po.status = "RECEIVED"
@@ -507,7 +507,7 @@ class GroceryRepository:
                     entity_id=str(entity_id),
                     actor=actor,
                     details=json.dumps(details or {}),
-                    created_at=datetime.now(datetime.UTC),
+                    created_at=datetime.now(timezone.utc),
                 )
                 session.add(log)
                 session.commit()
