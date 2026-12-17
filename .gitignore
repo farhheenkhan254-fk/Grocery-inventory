@@ -1,7 +1,11 @@
+@'
 .env
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 *.db
+*.db-journal
 *.zip
+reports/
+'@ | Set-Content .gitignore
